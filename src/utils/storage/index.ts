@@ -1,4 +1,4 @@
-import { Effect, Schema, flow, identity, pipe } from 'effect'
+import { Effect, Schema, flow, pipe } from 'effect'
 import { SimpleStorage } from './simpleStorage'
 
 export type Storage<A> = {
@@ -9,17 +9,16 @@ export type Storage<A> = {
 
 export const createStorage: <A, I>(args: {
   key: string
-  schema: Schema.Schema<A, I>
+  schema: Schema.Codec<A, I>
 }) => Storage<A> = ({ key, schema }) => ({
-  __EncodedType: identity,
   get: () =>
     pipe(
       key,
       SimpleStorage.get,
-      Effect.flatMap(Schema.decodeUnknownEither(schema)),
+      Effect.flatMap(Schema.decodeUnknownEffect(schema)),
     ),
   set: flow(
-    Schema.encodeEither(schema),
+    Schema.encodeEffect(schema),
     Effect.flatMap(SimpleStorage.set(key)),
   ),
   remove: () => SimpleStorage.remove(key),

@@ -8,7 +8,7 @@ export const List = [
 
 export type Rating = (typeof List)[number]
 
-export const Rating: Schema.Schema<Rating> = Schema.Literal(...List)
+export const Rating = Schema.Literals(List)
 
 export const toString: (rating: Rating) => string = r =>
   r === 10

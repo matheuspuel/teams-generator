@@ -1,4 +1,4 @@
-import { Effect, Layer, Option, Ref, flow, pipe } from 'effect'
+import { Effect, Layer } from 'effect'
 import * as Application from 'expo-application'
 import * as Device from 'expo-device'
 import packageJSON from 'src/../package.json'
@@ -9,50 +9,34 @@ import { AsyncStorageDefault } from '../AsyncStorage/default'
 import { Repository } from '../Repositories'
 import { RepositoryDefault } from '../Repositories/default'
 
-export const MetadataServiceDefault = Effect.gen(function* () {
-  const context = yield* Effect.context<Repository | IdGenerator>()
-  return MetadataService.context({
-    get: () =>
-      pipe(
-        Ref.get(metadataRef),
-        Effect.flatMap(Option.fromNullable),
-        Effect.orElse(() =>
-          pipe(
-            Effect.all({
-              installation: pipe(
-                Repository.metadata.Installation.get(),
-                Effect.map(_ => ({ ..._, isFirstLaunch: false })),
-                Effect.orElse(() =>
-                  pipe(
-                    IdGenerator.generate(),
-                    Effect.map(id => ({ id })),
-                    Effect.tap(
-                      flow(
-                        Repository.metadata.Installation.set,
-                        Effect.catchAll(() => Effect.void),
-                      ),
-                    ),
-                    Effect.map(_ => ({ ..._, isFirstLaunch: true })),
-                  ),
-                ),
-              ),
-              launch: Effect.map(IdGenerator.generate(), id => ({ id })),
-              staticMeta: getStaticMetadata,
-            }),
-            Effect.map((v): Metadata => ({
-              ...v.staticMeta,
-              installation: { id: v.installation.id },
-              isFirstLaunch: v.installation.isFirstLaunch,
-              launch: v.launch,
-            })),
-            Effect.tap(v => Ref.set(metadataRef, v)),
-          ),
+export const MetadataServiceDefault = Layer.effect(
+  MetadataService,
+  Effect.gen(function* () {
+    const { Installation } = (yield* Repository).metadata
+    const idGenerator = yield* IdGenerator
+    const getInstallation = Installation.get().pipe(
+      Effect.map(({ id }) => ({ id, isFirstLaunch: false })),
+      Effect.catch(() =>
+        idGenerator.generate().pipe(
+          Effect.tap(id => Effect.ignore(Installation.set({ id }))),
+          Effect.map(id => ({ id, isFirstLaunch: true })),
         ),
-        Effect.provide(context),
       ),
-  })
-}).pipe(
-  Layer.effectContext,
+    )
+    const loadMetadata = Effect.gen(function* () {
+      const installation = yield* getInstallation
+      const metadata: Metadata = {
+        ...(yield* getStaticMetadata),
+        installation: { id: installation.id },
+        isFirstLaunch: installation.isFirstLaunch,
+        launch: { id: yield* idGenerator.generate() },
+      }
+      return metadata
+    })
+    const cached = yield* Effect.cached(loadMetadata)
+    return { get: () => cached }
+  }),
+).pipe(
   Layer.provide(
     Layer.provideMerge(
       Layer.mergeAll(RepositoryDefault, IdGenerator.Default),
@@ -60,8 +44,6 @@ export const MetadataServiceDefault = Effect.gen(function* () {
     ),
   ),
 )
-
-const metadataRef = Ref.make<Metadata | null>(null).pipe(Effect.runSync)
 
 const getStaticMetadata = Effect.sync(() => ({
   device: {

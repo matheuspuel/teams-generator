@@ -16,3 +16,25 @@ Distribution of players to each team in a balanced way, considering the number o
 - [React Native](https://reactnative.dev/)
 - [TypeScript](https://www.typescriptlang.org/)
 - [Effect](https://www.effect.website/)
+
+### Development
+
+[Bun](https://bun.sh/) is used as package manager, script runner and test runner.
+
+```sh
+bun install
+bun run start # Start the development server
+bun run android # Build and run the app on Android
+bun run ios # Build and run the app on iOS
+bun run web # Open the app on the browser
+```
+
+#### Tests
+
+```sh
+bun run check # Type check and unit tests
+bun run test:coverage # Unit tests with coverage
+bun run test:e2e # End-to-end tests, using the web version of the app
+```
+
+The end-to-end tests need a browser, that can be installed with `bunx playwright install chromium`.

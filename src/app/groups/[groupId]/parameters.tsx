@@ -20,13 +20,16 @@ export default function ParametersScreen() {
   const { colors } = useTheme()
   const parameters = useSelector(
     s => s.parameters,
-    Schema.equivalence(Parameters.Parameters),
+    Schema.toEquivalence(Parameters.Parameters),
   )
   return (
     <CenterModal title={t('Parameters')} m={24}>
       <View p={16}>
         <Row align="center">
-          <BorderlessButton onPress={actions.parameters.decrementMethod}>
+          <BorderlessButton
+            label={t('Decrease')}
+            onPress={actions.parameters.decrementMethod}
+          >
             <MaterialIcons name="remove" />
           </BorderlessButton>
           <Txt p={8} weight={600}>
@@ -38,7 +41,10 @@ export default function ParametersScreen() {
               }),
             )}
           </Txt>
-          <BorderlessButton onPress={actions.parameters.incrementMethod}>
+          <BorderlessButton
+            label={t('Increase')}
+            onPress={actions.parameters.incrementMethod}
+          >
             <MaterialIcons name="add" />
           </BorderlessButton>
           <GhostButton
@@ -74,6 +80,7 @@ export default function ParametersScreen() {
           <Checkbox
             onToggle={() => actions.parameters.position.update(_ => !_)}
             isSelected={parameters.position}
+            label={t('Consider positions')}
           />
           <Txt ml={8} size={14}>
             {t('Consider positions')}
@@ -90,6 +97,7 @@ export default function ParametersScreen() {
           <Checkbox
             onToggle={() => actions.parameters.rating.update(_ => !_)}
             isSelected={parameters.rating}
+            label={t('Consider rating')}
           />
           <Txt ml={8} size={14}>
             {t('Consider rating')}

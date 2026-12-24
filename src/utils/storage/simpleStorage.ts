@@ -1,17 +1,19 @@
-import { Effect, Option, Schema, flow } from 'effect'
+import { Effect, Schema, flow } from 'effect'
 import { AsyncStorageFP } from './wrapper'
+
+const UnknownFromJsonString = Schema.fromJsonString(Schema.Unknown)
 
 const get: (key: string) => Effect.Effect<unknown, unknown> = flow(
   AsyncStorageFP.getItem,
-  Effect.flatMap(Option.fromNullable),
-  Effect.flatMap(Schema.decode(Schema.parseJson())),
+  Effect.flatMap(Effect.fromNullishOr),
+  Effect.flatMap(Schema.decodeUnknownEffect(UnknownFromJsonString)),
 )
 
 const set: (
   key: string,
 ) => (value: unknown) => Effect.Effect<void, unknown> = key =>
   flow(
-    Schema.encode(Schema.parseJson()),
+    Schema.encodeUnknownEffect(UnknownFromJsonString),
     Effect.flatMap(AsyncStorageFP.setItem(key)),
   )
 

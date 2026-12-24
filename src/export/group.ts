@@ -1,13 +1,16 @@
-import { FileSystem, Path } from '@effect/platform'
 import {
+  ByteSize,
   Data,
   Effect,
+  FileSystem,
   flow,
-  Option,
+  Path,
   pipe,
   Schema,
+  SchemaTransformation,
   Stream,
   String,
+  Struct,
 } from 'effect'
 import { Group, Modality } from 'src/datatypes'
 import { DocumentPicker } from 'src/services/DocumentPicker'
@@ -28,37 +31,41 @@ export const exportGroup = ({
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const fileUri = yield* makeFileUri(group)
-    const data = yield* Schema.encode(schema)({ ...group, modality })
+    const data = yield* Schema.encodeEffect(schema)({ ...group, modality })
     const directory = path.dirname(fileUri)
     yield* fs.makeDirectory(directory, { recursive: true })
     yield* fs.writeFileString(fileUri, data)
-    yield* ShareService.shareFile({
+    yield* (yield* ShareService).shareFile({
       title: 'Exportar Grupo',
       uri: fileUri,
       mimeType: 'application/json',
     })
   }).pipe(
     Effect.tapError(e =>
-      Effect.logError(
-        e._tag === 'SystemError' || e._tag === 'BadArgument' ? e.cause : e,
-      ),
+      Effect.logError(e._tag === 'PlatformError' ? (e.cause ?? e) : e),
     ),
   )
 
 export const extractGroupFromDocumentPicker = () =>
   pipe(
-    DocumentPicker.getDocument(),
+    DocumentPicker.use(_ => _.getDocument()),
     Effect.flatMap(f => extractGroupFromFile({ url: f.uri })),
   )
 
 export const setupReceiveURLHandler = () =>
-  pipe(
-    Linking.getInitialURL(),
-    Effect.flatMap(Option.fromNullable),
-    Stream.catchAll(() => Stream.empty),
-    Stream.concat(Linking.startLinkingStream()),
-    Stream.map(url => ({ url })),
-    Stream.flatMap(_ => extractGroupFromFile(_).pipe(Effect.exit)),
+  Stream.unwrap(
+    Effect.map(Linking, linking =>
+      pipe(
+        Stream.fromEffect(
+          Effect.flatMap(linking.getInitialURL(), Effect.fromNullishOr),
+        ),
+        Stream.catch(() => Stream.empty),
+        Stream.concat(linking.startLinkingStream()),
+        Stream.mapEffect(url =>
+          extractGroupFromFile({ url }).pipe(Effect.exit),
+        ),
+      ),
+    ),
   )
 
 const extractGroupFromFile = (args: { url: string }) =>
@@ -69,87 +76,85 @@ const extractGroupFromFile = (args: { url: string }) =>
     yield* fs.remove(temporaryImportUri, { force: true })
     yield* fs
       .copyFile(args.url, temporaryImportUri)
-      .pipe(Effect.tapErrorCause(_ => Effect.logError(_)))
+      .pipe(Effect.tapCause(_ => Effect.logError(_)))
     const info = yield* fs.stat(temporaryImportUri)
-    if (info.size > FileSystem.MiB(10))
+    if (info.size > ByteSize.mebibytes(10))
       return yield* Effect.fail({ _tag: 'FileTooLargeError' } as const)
     const rawData = yield* fs.readFileString(temporaryImportUri)
-    const group = yield* pipe(
-      Schema.decodeUnknown(schema)(rawData),
-      Effect.catchTags({
-        ParseError: e =>
-          pipe(
-            Schema.decodeUnknown(Schema.parseJson(anyVersionSchema))(rawData),
-            Effect.flatMap(d =>
-              Effect.fail(
-                d.version > currentVersion
-                  ? new NewerVersionError()
-                  : d.version < lastSupportedVersion
-                    ? new OldVersionError()
-                    : e,
-              ),
-            ),
-          ),
-      }),
+    return yield* pipe(
+      Schema.decodeEffect(schema)(rawData),
+      Effect.catch(e =>
+        Effect.gen(function* () {
+          const { version } =
+            yield* Schema.decodeEffect(anyVersionSchema)(rawData)
+          return yield* Effect.fail(
+            version > currentVersion
+              ? new NewerVersionError()
+              : version < lastSupportedVersion
+                ? new OldVersionError()
+                : e,
+          )
+        }),
+      ),
     )
-    return group
   })
 
-const dataSchema = Group.Group.pipe(
-  Schema.omit('modality'),
-  Schema.extend(
+const dataSchema = Schema.Struct({
+  ...Struct.omit(Group.Group.fields, ['modality']),
+  modality: Schema.Union([
     Schema.Struct({
-      modality: Schema.Union(
-        Schema.Struct({
-          _tag: Schema.Literal('StaticModality'),
-          id: NonEmptyString,
-        }),
-        Modality.CustomModality,
-      ),
+      _tag: Schema.Literal('StaticModality'),
+      id: NonEmptyString,
     }),
-  ),
-)
+    Modality.CustomModality,
+  ]),
+})
 
 const lastSupportedVersion = 2
 const currentVersion = 2
 
-const schema = Schema.transform(
-  Schema.parseJson(
-    Schema.Struct({
-      application: Schema.Literal('sorteio-times'),
-      type: Schema.Literal('group'),
-      version: Schema.Literal(currentVersion),
-      data: dataSchema,
-    }),
-  ),
-  dataSchema.pipe(Schema.typeSchema),
-  {
-    decode: v => v.data,
-    encode: v =>
-      ({
-        application: 'sorteio-times' as const,
-        type: 'group' as const,
-        version: currentVersion,
-        data: v,
-      }) as const,
-  },
-)
-
-const anyVersionSchema = Schema.Struct({
+const fileSchema = Schema.Struct({
   application: Schema.Literal('sorteio-times'),
   type: Schema.Literal('group'),
-  version: Schema.JsonNumber,
+  version: Schema.Literal(currentVersion),
+  data: dataSchema,
 })
 
+const schema = Schema.fromJsonString(fileSchema).pipe(
+  Schema.decodeTo(
+    Schema.toType(dataSchema),
+    SchemaTransformation.transform<
+      Schema.Schema.Type<typeof dataSchema>,
+      Schema.Schema.Type<typeof fileSchema>
+    >({
+      decode: v => v.data,
+      encode: v => ({
+        application: 'sorteio-times',
+        type: 'group',
+        version: currentVersion,
+        data: v,
+      }),
+    }),
+  ),
+)
+
+const anyVersionSchema = Schema.fromJsonString(
+  Schema.Struct({
+    application: Schema.Literal('sorteio-times'),
+    type: Schema.Literal('group'),
+    version: Schema.Finite,
+  }),
+)
+
 const getTemporaryImportUri = Effect.map(
-  FileSystemDirectories.cache,
-  _ => _ + '/import2.json',
+  FileSystemDirectories,
+  _ => _.cache + '/import2.json',
 )
 
 const makeFileUri = (group: Group) =>
   Effect.map(
-    FileSystemDirectories.cache,
-    _ => _ + '/export/' + toUri(group.name) + '.sorteio-times.json',
+    FileSystemDirectories,
+    _ => _.cache + '/export/' + toUri(group.name) + '.sorteio-times.json',
   )
 
 const toUri = flow(

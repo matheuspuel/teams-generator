@@ -8,35 +8,30 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "node": "22.17.1",
-      "pnpm": "10.13.1"
+      "bun": "1.4.5"
     },
     "development-simulator": {
       "developmentClient": true,
       "distribution": "internal",
       "ios": { "simulator": true },
-      "node": "22.17.1",
-      "pnpm": "10.13.1"
+      "bun": "1.4.5"
     },
     "preview": {
       "channel": "preview",
       "env": { "APP_VARIANT": "preview" },
       "distribution": "internal",
-      "node": "22.17.1",
-      "pnpm": "10.13.1"
+      "bun": "1.4.5"
     },
     "staging": {
       "env": { "APP_VARIANT": "staging" },
       "distribution": "internal",
-      "node": "22.17.1",
-      "pnpm": "10.13.1"
+      "bun": "1.4.5"
     },
     "production": {
       "env": { "APP_VARIANT": "production" },
       "distribution": "store",
       "autoIncrement": true,
-      "node": "22.17.1",
-      "pnpm": "10.13.1"
+      "bun": "1.4.5"
     }
   },
   "submit": {

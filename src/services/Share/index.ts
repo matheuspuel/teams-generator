@@ -1,17 +1,16 @@
-import { Effect } from 'effect'
-import type { ShareAction } from 'react-native'
+import { Context, type Effect } from 'effect'
 
-export class ShareService extends Effect.Tag('ShareService')<
+export class ShareService extends Context.Service<
   ShareService,
   {
     shareMessage: (args: {
       title: string
       message: string
-    }) => Effect.Effect<void | ShareAction>
+    }) => Effect.Effect<void>
     shareFile: (args: {
       title: string
       uri: string
       mimeType?: string
     }) => Effect.Effect<void>
   }
->() {}
+>()('ShareService') {}

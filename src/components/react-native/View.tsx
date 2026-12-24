@@ -1,6 +1,6 @@
 import { pipe } from 'effect'
 import * as React from 'react'
-import { View as RawView } from 'react-native'
+import { type Role, View as RawView } from 'react-native'
 import type {
   AbsolutePositionProps,
   BorderWidthProps,
@@ -35,6 +35,8 @@ export type ViewStyleProps = PaddingProps &
 
 export type ViewProps = ViewStyleProps & {
   onLayout?: () => void
+  role?: Role
+  pointerEvents?: 'auto' | 'box-none'
   children?: React.ReactNode
 }
 
@@ -43,6 +45,8 @@ export const View = (props: ViewProps = {}) => {
     <RawView
       children={props.children}
       onLayout={props.onLayout}
+      role={props.role}
+      pointerEvents={props.pointerEvents}
       style={{
         padding: props?.p,
         paddingHorizontal: props?.px,

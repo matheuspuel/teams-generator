@@ -27,7 +27,7 @@ export type TextInputProps = TextInputStyleProps & {
   onChange: (value: string) => void
   onFocus?: () => void
   onBlur?: () => void
-  ref?: React.RefObject<RNTextInput_>
+  ref?: React.ComponentProps<typeof RNTextInput_>['ref']
   autoFocus?: boolean
   autoCapitalize?: 'none' | 'sentences' | 'words' | 'characters'
   align?: 'left' | 'center' | 'right' | 'justify' | 'auto'

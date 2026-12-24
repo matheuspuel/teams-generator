@@ -4,12 +4,13 @@ import { normalize } from 'src/utils/String'
 import * as Modality from './Modality'
 import { Player } from './Player'
 
-export class Group extends Schema.Class<Group>('Group')({
+export interface Group extends Schema.Schema.Type<typeof Group> {}
+export const Group = Schema.Struct({
   id: Id,
   name: Schema.String,
   players: Schema.Array(Player),
   modality: Modality.Reference,
-}) {}
+})
 
 export const NameOrd: Order.Order<Group> = pipe(
   String.Order,

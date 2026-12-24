@@ -5,14 +5,15 @@ import { Id } from 'src/utils/Entity'
 import { NonEmptyString } from 'src/utils/datatypes/NonEmptyString'
 import { CustomPosition, type Position, StaticPosition } from './Position'
 
-export class StaticModality extends Schema.Class<StaticModality>(
-  'StaticModality',
-)({
+export interface StaticModality extends Schema.Schema.Type<
+  typeof StaticModality
+> {}
+export const StaticModality = Schema.Struct({
   _tag: Schema.Literal('StaticModality'),
   id: NonEmptyString,
   name: NonEmptyString,
   positions: Schema.NonEmptyArray(StaticPosition),
-}) {}
+})
 
 const pos = Schema.decodeSync(StaticPosition)
 
@@ -199,26 +200,23 @@ export const staticModalities: NonEmptyReadonlyArray<StaticModality> = [
   basketball,
 ]
 
-export class CustomModality extends Schema.Class<CustomModality>(
-  'CustomModality',
-)({
+export interface CustomModality extends Schema.Schema.Type<
+  typeof CustomModality
+> {}
+export const CustomModality = Schema.Struct({
   _tag: Schema.Literal('CustomModality'),
   id: Id,
   name: Schema.NonEmptyString,
   positions: Schema.Array(CustomPosition),
-}) {}
+})
 
 export type Modality = StaticModality | CustomModality
 
-export type Reference = Schema.Schema.Type<typeof Reference_>
-const Reference_ = Schema.Union(
+export type Reference = Schema.Schema.Type<typeof Reference>
+export const Reference = Schema.Union([
   Schema.Struct({ _tag: Schema.Literal('StaticModality'), id: NonEmptyString }),
   Schema.Struct({ _tag: Schema.Literal('CustomModality'), id: Id }),
-)
-export const Reference: Schema.Schema<
-  Reference,
-  Schema.Schema.Encoded<typeof Reference_>
-> = Reference_
+])
 
 export const initialModalityPosition = (args: {
   modality: Modality
@@ -233,5 +231,4 @@ export const initialModalityPosition = (args: {
           : args.modality.id === basketball.id
             ? basketballPositions.c
             : args.modality.positions[0]
-    : // oxlint-disable-next-line typescript/no-non-null-assertion
-      args.modality.positions[0]!
+    : args.modality.positions[0]!
