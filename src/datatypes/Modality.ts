@@ -5,15 +5,14 @@ import { Id } from 'src/utils/Entity'
 import { NonEmptyString } from 'src/utils/datatypes/NonEmptyString'
 import { CustomPosition, type Position, StaticPosition } from './Position'
 
-export interface StaticModality extends Schema.Schema.Type<
-  typeof StaticModality
-> {}
-export const StaticModality = Schema.Struct({
+export class StaticModality extends Schema.Class<StaticModality>(
+  'StaticModality',
+)({
   _tag: Schema.Literal('StaticModality'),
   id: NonEmptyString,
   name: NonEmptyString,
   positions: Schema.NonEmptyArray(StaticPosition),
-})
+}) {}
 
 const pos = Schema.decodeSync(StaticPosition)
 
@@ -200,15 +199,14 @@ export const staticModalities: NonEmptyReadonlyArray<StaticModality> = [
   basketball,
 ]
 
-export interface CustomModality extends Schema.Schema.Type<
-  typeof CustomModality
-> {}
-export const CustomModality = Schema.Struct({
+export class CustomModality extends Schema.Class<CustomModality>(
+  'CustomModality',
+)({
   _tag: Schema.Literal('CustomModality'),
   id: Id,
   name: Schema.NonEmptyString,
   positions: Schema.Array(CustomPosition),
-})
+}) {}
 
 export type Modality = StaticModality | CustomModality
 

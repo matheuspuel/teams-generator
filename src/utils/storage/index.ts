@@ -1,5 +1,6 @@
-import { Effect, Schema, flow, pipe } from 'effect'
-import { SimpleStorage } from './simpleStorage'
+import { Effect, type Schema, flow, pipe } from 'effect'
+import { makeJsonCodec } from '../JsonCodec'
+import { AsyncStorageFP } from './wrapper'
 
 export type Storage<A> = {
   get: () => Effect.Effect<A, unknown>
@@ -7,19 +8,22 @@ export type Storage<A> = {
   remove: () => Effect.Effect<void, void>
 }
 
-export const createStorage: <A, I>(args: {
+export const createStorage = <A, I>({
+  key,
+  schema,
+}: {
   key: string
   schema: Schema.Codec<A, I>
-}) => Storage<A> = ({ key, schema }) => ({
-  get: () =>
-    pipe(
-      key,
-      SimpleStorage.get,
-      Effect.flatMap(Schema.decodeUnknownEffect(schema)),
-    ),
-  set: flow(
-    Schema.encodeEffect(schema),
-    Effect.flatMap(SimpleStorage.set(key)),
-  ),
-  remove: () => SimpleStorage.remove(key),
-})
+}): Storage<A> => {
+  const codec = makeJsonCodec(schema)
+  return {
+    get: () =>
+      pipe(
+        AsyncStorageFP.getItem(key),
+        Effect.flatMap(Effect.fromNullishOr),
+        Effect.flatMap(codec.decode),
+      ),
+    set: flow(codec.encode, Effect.flatMap(AsyncStorageFP.setItem(key))),
+    remove: () => AsyncStorageFP.removeItem(key),
+  }
+}

@@ -8,22 +8,20 @@ export const Abbreviation = pipe(
 )
 export type Abbreviation = Schema.Schema.Type<typeof Abbreviation>
 
-export interface StaticPosition extends Schema.Schema.Type<
-  typeof StaticPosition
-> {}
-export const StaticPosition = Schema.Struct({
+export class StaticPosition extends Schema.Class<StaticPosition>(
+  'StaticPosition',
+)({
   abbreviation: Abbreviation,
   abbreviationLabel: Schema.String,
   name: NonEmptyString,
-})
+}) {}
 
-export interface CustomPosition extends Schema.Schema.Type<
-  typeof CustomPosition
-> {}
-export const CustomPosition = Schema.Struct({
+export class CustomPosition extends Schema.Class<CustomPosition>(
+  'CustomPosition',
+)({
   abbreviation: Abbreviation,
   name: Schema.NonEmptyString,
-})
+}) {}
 
 export type Position = StaticPosition | CustomPosition
 

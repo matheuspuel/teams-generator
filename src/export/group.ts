@@ -7,7 +7,6 @@ import {
   Path,
   pipe,
   Schema,
-  SchemaTransformation,
   Stream,
   String,
   Struct,
@@ -17,6 +16,7 @@ import { DocumentPicker } from 'src/services/DocumentPicker'
 import { FileSystemDirectories } from 'src/services/FileSystem/Directories'
 import { Linking } from 'src/services/Linking'
 import { ShareService } from 'src/services/Share'
+import { makeJsonCodec } from 'src/utils/JsonCodec'
 import { normalize } from 'src/utils/String'
 import { NonEmptyString } from 'src/utils/datatypes/NonEmptyString'
 
@@ -31,7 +31,12 @@ export const exportGroup = ({
     const fs = yield* FileSystem.FileSystem
     const path = yield* Path.Path
     const fileUri = yield* makeFileUri(group)
-    const data = yield* Schema.encodeEffect(schema)({ ...group, modality })
+    const data = yield* fileCodec.encode({
+      application: 'sorteio-times',
+      type: 'group',
+      version: currentVersion,
+      data: { ...group, modality },
+    })
     const directory = path.dirname(fileUri)
     yield* fs.makeDirectory(directory, { recursive: true })
     yield* fs.writeFileString(fileUri, data)
@@ -82,7 +87,8 @@ const extractGroupFromFile = (args: { url: string }) =>
       return yield* Effect.fail({ _tag: 'FileTooLargeError' } as const)
     const rawData = yield* fs.readFileString(temporaryImportUri)
     return yield* pipe(
-      Schema.decodeEffect(schema)(rawData),
+      fileCodec.decode(rawData),
+      Effect.map(_ => _.data),
       Effect.catch(e =>
         Effect.gen(function* () {
           const { version } =
@@ -120,23 +126,7 @@ const fileSchema = Schema.Struct({
   data: dataSchema,
 })
 
-const schema = Schema.fromJsonString(fileSchema).pipe(
-  Schema.decodeTo(
-    Schema.toType(dataSchema),
-    SchemaTransformation.transform<
-      Schema.Schema.Type<typeof dataSchema>,
-      Schema.Schema.Type<typeof fileSchema>
-    >({
-      decode: v => v.data,
-      encode: v => ({
-        application: 'sorteio-times',
-        type: 'group',
-        version: currentVersion,
-        data: v,
-      }),
-    }),
-  ),
-)
+const fileCodec = makeJsonCodec(fileSchema)
 
 const anyVersionSchema = Schema.fromJsonString(
   Schema.Struct({

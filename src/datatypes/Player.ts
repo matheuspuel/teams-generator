@@ -20,15 +20,14 @@ import type { Modality } from './Modality'
 import * as Position from './Position'
 import * as Rating from './Rating'
 
-export interface Player extends Schema.Schema.Type<typeof Player> {}
-export const Player = Schema.Struct({
+export class Player extends Schema.Class<Player>('Player')({
   id: Id,
   name: Schema.String,
   rating: Rating.Rating,
   positionAbbreviation: Position.Abbreviation,
   active: Schema.Boolean,
   createdAt: Timestamp.Timestamp,
-})
+}) {}
 
 export const isActive = (p: Player) => p.active
 

@@ -15,11 +15,13 @@ export const ParametersRepositoryLive: ParameterRepository = createStorage({
           Schema.Schema.Type<typeof Parameters.SchemaV1>
         >({
           decode: v =>
-            Effect.succeed({
-              ...v,
-              teamsCountMethod: { _tag: 'count' },
-              playersRequired: 11,
-            }),
+            Effect.succeed(
+              Parameters.Parameters.make({
+                ...v,
+                teamsCountMethod: { _tag: 'count' },
+                playersRequired: 11,
+              }),
+            ),
           encode: v =>
             Effect.fail(
               new SchemaIssue.Forbidden(
