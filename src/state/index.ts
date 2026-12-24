@@ -1,5 +1,5 @@
 import { StateMachine } from '@matheuspuel/state-machine'
-import { Array, Effect, Fiber, Match, Option, pipe, Record } from 'effect'
+import { Array, Effect, Fiber, Match, pipe, Record } from 'effect'
 import {
   type Group,
   GroupOrder,
@@ -24,6 +24,13 @@ import { adjustPlayerPosition } from 'src/slices/groups'
 import { Timestamp } from 'src/utils/datatypes'
 import type { NonEmptyString } from 'src/utils/datatypes/NonEmptyString'
 import type { Id } from 'src/utils/Entity'
+
+export type Teams = Array<Array<Player>>
+
+export type GenerationResult =
+  | { _tag: 'Idle' }
+  | { _tag: 'Running'; fiber: Fiber.Fiber<Teams> }
+  | { _tag: 'Done'; teams: Teams }
 
 export type RootState = typeof appStateMachine.initialState
 
@@ -102,12 +109,18 @@ export const appStateMachine = StateMachine.Struct({
   preferences: StateMachine.Struct({
     isRatingVisible: StateMachine.Boolean(true),
   }),
-  result: StateMachine.of<Fiber.Fiber<Array<Array<Player>>>>(
-    Fiber.never,
-  ).mapActions(actions => ({
-    ...actions,
-    interruptGeneration: () => actions.get().pipe(Fiber.interruptFork),
-  })),
+  result: StateMachine.of<GenerationResult>({ _tag: 'Idle' }).mapActions(
+    actions => ({
+      ...actions,
+      interruptGeneration: () =>
+        Effect.suspend(() => {
+          const result = actions.get()
+          return result._tag === 'Running'
+            ? Fiber.interrupt(result.fiber)
+            : Effect.void
+        }),
+    }),
+  ),
 }).mapActions((actions, { Store }) => {
   const getModality = (modality: Modality.Reference): Modality | null =>
     (modality._tag === 'StaticModality'
@@ -327,7 +340,7 @@ export const appStateMachine = StateMachine.Struct({
         Effect.flatMap((group: Omit<Group, 'id'>) =>
           pipe(
             IdGenerator.generate(),
-            Effect.tap(id => actions.groups.insert({ ...group, id })),
+            Effect.map(id => actions.groups.insert({ ...group, id })),
           ),
         ),
         Effect.asVoid,
@@ -335,14 +348,16 @@ export const appStateMachine = StateMachine.Struct({
     generateResult: (args: { group: { id: Id } }) =>
       Effect.gen(function* () {
         yield* actions.result.interruptGeneration()
-        actions.result.set(Fiber.never)
+        actions.result.set({ _tag: 'Idle' })
         yield* Effect.sleep(100)
         const state = Store.get()
-        const group = yield* Record.get(state.groups, args.group.id)
+        const group = yield* Effect.fromNullishOr(state.groups[args.group.id])
         const players = Array.filter(group.players, Player.isActive)
-        const modality = yield* Option.fromNullable(getModality(group.modality))
+        const modality = yield* Effect.fromNullishOr(
+          getModality(group.modality),
+        )
         const parameters = state.parameters
-        const resultFiber = yield* TeamsGenerator.generateRandomBalancedTeams({
+        const fiber = yield* TeamsGenerator.generateRandomBalancedTeams({
           players,
           modality,
           criteria: {
@@ -362,20 +377,32 @@ export const appStateMachine = StateMachine.Struct({
               }),
             ),
           },
-        }).pipe(Effect.forkDaemon)
-        actions.result.set(resultFiber)
-        yield* Effect.gen(function* () {
-          yield* resultFiber
-          actions.result.set(Fiber.map(resultFiber, _ => _))
-        }).pipe(Effect.forkDaemon)
-        return resultFiber
+        }).pipe(Effect.forkDetach)
+        actions.result.set({ _tag: 'Running', fiber })
+        yield* Fiber.join(fiber).pipe(
+          Effect.tap(teams =>
+            Effect.sync(() => {
+              const current = actions.result.get()
+              if (current._tag === 'Running' && current.fiber === fiber) {
+                actions.result.set({ _tag: 'Done', teams })
+              }
+            }),
+          ),
+          Effect.forkDetach,
+        )
+        return fiber
       }),
     shareResult: (args: { group: { id: Id } }, t: TranslationFunction) =>
       Effect.gen(function* () {
         const modality = getGroupModality(args)
         if (!modality) return
-        const teams = yield* actions.result.get()
-        return yield* ShareService.shareMessage({
+        const result = actions.result.get()
+        if (result._tag === 'Idle') return
+        const teams =
+          result._tag === 'Done'
+            ? result.teams
+            : yield* Fiber.join(result.fiber)
+        yield* (yield* ShareService).shareMessage({
           message: Player.teamListToStringSensitive({ modality, teams }, t),
           title: t('Teams'),
         })

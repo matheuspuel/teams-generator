@@ -1,4 +1,11 @@
-import { ParseResult, Schema, String, pipe } from 'effect'
+import {
+  Effect,
+  Schema,
+  SchemaIssue,
+  SchemaTransformation,
+  String,
+  pipe,
+} from 'effect'
 
 export type Byte = Schema.Schema.Type<typeof Byte>
 const Byte = Schema.Number
@@ -9,28 +16,34 @@ export class Color extends Schema.Class<Color>('Color')({
   blue: Byte,
   opacity: Byte,
 }) {
-  static FromHex: Schema.Schema<Color, string> = Schema.transformOrFail(
-    Schema.String,
-    Schema.typeSchema(Color),
-    {
-      decode: (v: string) => {
-        const result = (() => {
-          if (!v.startsWith('#')) return null
-          const r = parseByte(String.slice(1, 3)(v))
-          const g = parseByte(String.slice(3, 5)(v))
-          const b = parseByte(String.slice(5, 7)(v))
-          if (r === null || g === null || b === null) return null
-          const solid = Color.rgb(r, g, b)
-          if (solid === null) return null
-          const opacity = parseByte(String.slice(7, 9)(v))
-          return opacity === null ? solid : solid.setOpacity(opacity)
-        })()
-        return result === null
-          ? ParseResult.fail(new ParseResult.Type(Color.ast, v))
-          : ParseResult.succeed(result)
-      },
-      encode: _ => ParseResult.succeed(_.toHex()),
-    },
+  static FromHex: Schema.Codec<Color, string> = Schema.String.pipe(
+    Schema.decodeTo(
+      Schema.toType(Color),
+      SchemaTransformation.transformEffect<Color, string>({
+        decode: v => {
+          const result = (() => {
+            if (!v.startsWith('#')) return null
+            const r = parseByte(String.slice(1, 3)(v))
+            const g = parseByte(String.slice(3, 5)(v))
+            const b = parseByte(String.slice(5, 7)(v))
+            if (r === null || g === null || b === null) return null
+            const solid = Color.rgb(r, g, b)
+            if (solid === null) return null
+            const opacity = parseByte(String.slice(7, 9)(v))
+            return opacity === null ? solid : solid.setOpacity(opacity)
+          })()
+          return result === null
+            ? Effect.fail(
+                new SchemaIssue.InvalidValue(
+                  { message: 'Expected a hex color' },
+                  v,
+                ),
+              )
+            : Effect.succeed(result)
+        },
+        encode: _ => Effect.succeed(_.toHex()),
+      }),
+    ),
   )
 
   static hex(value: string) {

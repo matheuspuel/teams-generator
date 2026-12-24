@@ -210,15 +210,11 @@ export class CustomModality extends Schema.Class<CustomModality>(
 
 export type Modality = StaticModality | CustomModality
 
-export type Reference = Schema.Schema.Type<typeof Reference_>
-const Reference_ = Schema.Union(
+export type Reference = Schema.Schema.Type<typeof Reference>
+export const Reference = Schema.Union([
   Schema.Struct({ _tag: Schema.Literal('StaticModality'), id: NonEmptyString }),
   Schema.Struct({ _tag: Schema.Literal('CustomModality'), id: Id }),
-)
-export const Reference: Schema.Schema<
-  Reference,
-  Schema.Schema.Encoded<typeof Reference_>
-> = Reference_
+])
 
 export const initialModalityPosition = (args: {
   modality: Modality
@@ -233,5 +229,4 @@ export const initialModalityPosition = (args: {
           : args.modality.id === basketball.id
             ? basketballPositions.c
             : args.modality.positions[0]
-    : // oxlint-disable-next-line typescript/no-non-null-assertion
-      args.modality.positions[0]!
+    : args.modality.positions[0]!

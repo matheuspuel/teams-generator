@@ -1,31 +1,40 @@
-import { Duration, Effect, Stream, SubscriptionRef, pipe } from 'effect'
+import { Context, Effect, Layer, Stream, SubscriptionRef, pipe } from 'effect'
 import { alertActions } from 'src/state/alert'
 
-const ref = SubscriptionRef.make<void>(undefined).pipe(Effect.runSync)
+type AlertContent = {
+  type: 'error' | 'success'
+  title: string
+  message: string
+}
 
-const stream = pipe(
-  ref.changes,
-  Stream.debounce(Duration.decode('5 seconds')),
-  Stream.tap(() => Effect.sync(() => alertActions.set(null))),
-)
+export class Alert extends Context.Service<
+  Alert,
+  {
+    alert: (args: AlertContent) => Effect.Effect<void>
+    dismiss: () => Effect.Effect<void>
+  }
+>()('Alert') {
+  static alert = (args: AlertContent) => Alert.use(_ => _.alert(args))
+  static dismiss = () => Alert.use(_ => _.dismiss())
 
-export class Alert extends Effect.Service<Alert>()('Alert', {
-  accessors: true,
-  effect: pipe(
-    stream,
-    Stream.runDrain,
-    Effect.forkDaemon,
-    Effect.map(() => ({
-      alert: (args: {
-        type: 'error' | 'success'
-        title: string
-        message: string
-      }) =>
-        pipe(
-          Effect.sync(() => alertActions.set(args)),
-          Effect.tap(() => SubscriptionRef.set(ref, undefined)),
-        ),
-      dismiss: () => Effect.sync(() => alertActions.set(null)),
-    })),
-  ),
-}) {}
+  static Default = Layer.effect(
+    Alert,
+    Effect.gen(function* () {
+      const ref = yield* SubscriptionRef.make<void>(undefined)
+      yield* pipe(
+        SubscriptionRef.changes(ref),
+        Stream.debounce('5 seconds'),
+        Stream.runForEach(() => Effect.sync(() => alertActions.set(null))),
+        Effect.forkScoped,
+      )
+      return {
+        alert: args =>
+          pipe(
+            Effect.sync(() => alertActions.set(args)),
+            Effect.andThen(SubscriptionRef.set(ref, undefined)),
+          ),
+        dismiss: () => Effect.sync(() => alertActions.set(null)),
+      }
+    }),
+  )
+}

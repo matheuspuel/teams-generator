@@ -1,4 +1,4 @@
-import { Duration, Effect, Match, Stream, SubscriptionRef, pipe } from 'effect'
+import { Effect, Match, Stream, SubscriptionRef, pipe } from 'effect'
 import { hydrate, saveState } from 'src/slices/core/hydration'
 import { setupReceiveURLHandler } from './export/group'
 import { t } from './i18n'
@@ -9,7 +9,7 @@ import { type RootState, appStateMachineInstance } from './state'
 import { setAppLoaded } from './state/appLoading'
 
 export const startApp = Effect.gen(function* () {
-  yield* SplashScreen.preventAutoHide()
+  yield* SplashScreen.use(_ => _.preventAutoHide())
   yield* runMigrations.pipe(Effect.ignore)
   yield* hydrate
   const updatesRef = yield* SubscriptionRef.make<RootState | null>(null)
@@ -17,12 +17,12 @@ export const startApp = Effect.gen(function* () {
     SubscriptionRef.set(updatesRef, _),
   )
   yield* pipe(
-    updatesRef.changes,
-    Stream.debounce(Duration.decode('1000 millis')),
+    SubscriptionRef.changes(updatesRef),
+    Stream.debounce('1000 millis'),
     Stream.changes,
-    Stream.flatMap(() => saveState()),
+    Stream.mapEffect(() => saveState()),
     Stream.runDrain,
-    Effect.forkDaemon,
+    Effect.forkDetach,
   )
   setAppLoaded()
   yield* setupReceiveURLHandler().pipe(
@@ -36,25 +36,24 @@ export const startApp = Effect.gen(function* () {
             message: t('Group imported'),
           }),
         ),
-        Effect.catchAll(e =>
+        Effect.catch(e =>
           Alert.alert({
             type: 'error',
             title: t('Failed to import group'),
             message: Match.valueTags(e, {
               NewerVersionError: () => t('NewerVersionError'),
               OldVersionError: () => t('OldVersionError'),
-              SystemError: () => t('UnableToAccessFileError'),
-              BadArgument: () => t('UnableToAccessFileError'),
-              ParseError: () => t('InvalidFileError'),
+              PlatformError: () => t('UnableToAccessFileError'),
+              SchemaError: () => t('InvalidFileError'),
               FileTooLargeError: () => t('FileTooLargeError'),
             }),
           }),
         ),
-        Effect.catchAllCause(() => Effect.void),
+        Effect.ignoreCause,
       ),
     ),
     Stream.runDrain,
-    Effect.forkDaemon,
+    Effect.forkDetach,
   )
   yield* Effect.logDebug('startApp done')
 })

@@ -16,6 +16,8 @@ export const Checkbox = (
     <Pressable
       onPress={props.onToggle}
       borderless={true}
+      role="checkbox"
+      isChecked={props.isSelected}
       rippleOpacity={0.15}
       {...props}
       rippleColor={props.color ?? colors.primary}

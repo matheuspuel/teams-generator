@@ -1,6 +1,6 @@
-// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
 
-exports[`Balance teams > should return a balanced team 1`] = `
+exports[`Balance teams should return a balanced team 1`] = `
 [
   [
     {
@@ -195,7 +195,7 @@ exports[`Balance teams > should return a balanced team 1`] = `
 ]
 `;
 
-exports[`Balance teams > should return a balanced team 2`] = `
+exports[`Balance teams should return a balanced team 2`] = `
 [
   [
     {

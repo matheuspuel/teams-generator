@@ -15,17 +15,11 @@ export type Timestamp = Schema.Schema.Type<typeof Timestamp>
 
 export const Order: Order_.Order<Timestamp> = Number.Order
 
-export const add =
-  (duration: Duration.DurationInput) => (timestamp: Timestamp) =>
-    Number.sum(Duration.toMillis(Duration.decode(duration)))(
-      timestamp,
-    ) as Timestamp
+export const add = (duration: Duration.Input) => (timestamp: Timestamp) =>
+  Number.sum(Duration.toMillis(duration))(timestamp) as Timestamp
 
-export const subtract =
-  (duration: Duration.DurationInput) => (timestamp: Timestamp) =>
-    Number.subtract(Duration.toMillis(Duration.decode(duration)))(
-      timestamp,
-    ) as Timestamp
+export const subtract = (duration: Duration.Input) => (timestamp: Timestamp) =>
+  Number.subtract(Duration.toMillis(duration))(timestamp) as Timestamp
 
 export const differenceFrom =
   (from: Timestamp) =>
@@ -39,10 +33,10 @@ export const differenceTo =
 
 export const isBefore: (
   comparedTo: Timestamp,
-) => Predicate.Predicate<Timestamp> = Order_.lessThan(Order)
+) => Predicate.Predicate<Timestamp> = Order_.isLessThan(Order)
 
 export const isAfter: (
   comparedTo: Timestamp,
-) => Predicate.Predicate<Timestamp> = Order_.greaterThan(Order)
+) => Predicate.Predicate<Timestamp> = Order_.isGreaterThan(Order)
 
 export const now = Clock.currentTimeMillis as Effect.Effect<Timestamp>

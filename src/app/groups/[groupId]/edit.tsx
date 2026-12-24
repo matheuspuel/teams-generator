@@ -138,6 +138,8 @@ const ModalityItem = (props: Modality) => {
   return (
     <Pressable
       key={props.id}
+      role="radio"
+      isChecked={isActive}
       onPress={() => actions.modality.set(props)}
       py={4}
       px={12}

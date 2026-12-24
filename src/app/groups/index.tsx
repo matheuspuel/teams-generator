@@ -1,11 +1,8 @@
-import AddIcon from '@expo/material-symbols/add.xml'
-import DownloadIcon from '@expo/material-symbols/download.xml'
-import MoreVertIcon from '@expo/material-symbols/more_vert.xml'
-import SportsSoccerIcon from '@expo/material-symbols/sports_soccer.xml'
-import { Array, Data, Effect, flow, Match, pipe, Record, Tuple } from 'effect'
+import { Array, Effect, flow, Match, pipe, Record } from 'effect'
 import { router, Stack } from 'expo-router'
 import { FlatList, Pressable, SafeAreaView, Txt, View } from 'src/components'
 import { BannerAd } from 'src/components/custom/BannerAd'
+import { HeaderToolbar } from 'src/components/custom/HeaderToolbar'
 import { useTheme } from 'src/contexts/Theme'
 import { Group } from 'src/datatypes'
 import { extractGroupFromDocumentPicker } from 'src/export/group'
@@ -23,28 +20,33 @@ export default function GroupListScreen() {
   const groupsIds = useSelector(
     flow(
       s => s.groups,
-      Record.toEntries,
-      Array.map(Tuple.getSecond),
+      Record.values,
       Array.sort(Group.NameOrd),
       Array.map(_ => _.id),
-      Data.array,
     ),
   )
   return (
     <SafeAreaView
       flex={1}
       edges={['bottom', 'left', 'right']}
-      onLayout={() => SplashScreen.hide().pipe(runtime.runPromiseExit)}
+      onLayout={() =>
+        SplashScreen.use(_ => _.hide()).pipe(runtime.runPromiseExit)
+      }
     >
       <Stack.Title>{t('Groups')}</Stack.Title>
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button
-          onPress={() => router.navigate(`/groups/create`)}
-          icon={AddIcon}
-        />
-        <Stack.Toolbar.Menu icon={MoreVertIcon}>
-          <Stack.Toolbar.MenuAction
-            onPress={() =>
+      <HeaderToolbar
+        buttons={[
+          {
+            icon: 'add',
+            label: t('New group'),
+            onPress: () => router.navigate(`/groups/create`),
+          },
+        ]}
+        menu={[
+          {
+            icon: 'download',
+            label: t('Import group'),
+            onPress: () =>
               extractGroupFromDocumentPicker().pipe(
                 Effect.tap(_ => actions.importGroupData(_)),
                 Effect.tap(() =>
@@ -58,35 +60,29 @@ export default function GroupListScreen() {
                   CanceledOperationError: () => Effect.void,
                   DocumentPickerError: () => Effect.void,
                 }),
-                Effect.catchAll(e =>
+                Effect.catch(e =>
                   Alert.alert({
                     type: 'error',
                     title: t('Failed to import group'),
                     message: Match.valueTags(e, {
                       NewerVersionError: () => t('NewerVersionError'),
                       OldVersionError: () => t('OldVersionError'),
-                      SystemError: () => t('UnableToAccessFileError'),
-                      BadArgument: () => t('UnableToAccessFileError'),
-                      ParseError: () => t('InvalidFileError'),
+                      PlatformError: () => t('UnableToAccessFileError'),
+                      SchemaError: () => t('InvalidFileError'),
                       FileTooLargeError: () => t('FileTooLargeError'),
                     }),
                   }),
                 ),
                 runtime.runPromiseExit,
-              )
-            }
-            icon={DownloadIcon}
-          >
-            {t('Import group')}
-          </Stack.Toolbar.MenuAction>
-          <Stack.Toolbar.MenuAction
-            onPress={() => router.navigate(`/modalities`)}
-            icon={SportsSoccerIcon}
-          >
-            {t('Edit modalities')}
-          </Stack.Toolbar.MenuAction>
-        </Stack.Toolbar.Menu>
-      </Stack.Toolbar>
+              ),
+          },
+          {
+            icon: 'sports',
+            label: t('Edit modalities'),
+            onPress: () => router.navigate(`/modalities`),
+          },
+        ]}
+      />
       <FlatList
         data={groupsIds}
         keyExtractor={id => id}
@@ -112,11 +108,10 @@ const Item = ({ id }: { id: Id }) => {
     pipe(
       s.groups[id] ?? null,
       g =>
-        g &&
-        Data.struct({
+        g && {
           name: g.name,
           modalityName: getModality(g.modality)(s)?.name ?? null,
-        }),
+        },
     ),
   )
   if (!group) return null

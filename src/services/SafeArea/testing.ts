@@ -1,8 +1,7 @@
 import { Effect, Layer, Option } from 'effect'
 import { SafeAreaService } from '.'
 
-export const SafeAreaServiceTest = SafeAreaService.context({
-  _tag: 'SafeAreaService',
+export const SafeAreaServiceTest = Layer.succeed(SafeAreaService, {
   initialMetrics: () =>
     Effect.succeed(
       Option.some({
@@ -20,4 +19,4 @@ export const SafeAreaServiceTest = SafeAreaService.context({
         },
       }),
     ),
-}).pipe(Layer.succeedContext)
+})

@@ -3,8 +3,7 @@ import { NonEmptyString } from 'src/utils/datatypes/NonEmptyString'
 
 export const Abbreviation = pipe(
   NonEmptyString,
-  Schema.maxLength(3),
-  Schema.lowercased(),
+  Schema.check(Schema.isMaxLength(3), Schema.isLowercased()),
   Schema.brand('Abbreviation'),
 )
 export type Abbreviation = Schema.Schema.Type<typeof Abbreviation>
