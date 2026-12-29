@@ -41,12 +41,27 @@ The end-to-end tests need a browser, that can be installed with `bunx playwright
 
 ### CI
 
-[`ci.yml`](.github/workflows/ci.yml) tests every pull request and every push to `main`. After the tests pass:
+[`ci.yml`](.github/workflows/ci.yml) tests every pull request and every push to `main`. After the tests pass, a pull request is published to the preview app, on Android and iOS. Closing the pull request deletes its updates.
 
-- **Pushes to `main`** build the app for Android and iOS on [Expo's servers](https://docs.expo.dev/build/introduction/) and send it to the testers, on Google Play's internal testing and on TestFlight. The job ends when the builds start, and its log links to them. Releasing to everyone is done by hand in the Play Console and in App Store Connect.
-- **Pull requests** are published to the preview app, on Android and iOS. Closing the pull request deletes its updates.
+#### Release
 
-Raise `version` in `package.json` in the first pull request after a version is released on the App Store, because Apple refuses more builds of a released version. Expo raises the build numbers itself.
+A tag builds the app for Android and iOS on [Expo's servers](https://docs.expo.dev/build/introduction/) and sends it to the testers.
+
+1. Raise `version` in `package.json` and merge that to `main`. Expo raises the build numbers itself.
+2. Tag that commit with the same version:
+
+   ```sh
+   git switch main && git pull
+   ```
+
+   ```sh
+   git tag v1.8.0 && git push origin v1.8.0
+   ```
+
+3. [`release.yml`](.github/workflows/release.yml) waits until the commit has passed CI, then starts the builds. It ends there: its log links to the builds on expo.dev, where you see whether they reached the stores.
+4. Try the app from Google Play's internal testing and from TestFlight, then release it to everyone in the Play Console and in App Store Connect.
+
+If the job of a platform or its build on expo.dev fails, run that job again.
 
 #### Open a pull request on a phone
 

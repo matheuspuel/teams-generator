@@ -12,9 +12,8 @@ permissions:
 
 concurrency:
   # The number comes first because a merged pull request has `main` as its ref,
-  # and must not share the group of the release.
+  # and must not stop the run of `main`, that a release needs.
   group: ${{ github.workflow }}-${{ github.event.number || github.ref }}
-  # Never stop a release halfway
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -73,44 +72,6 @@ jobs:
         with:
           name: playwright-report
           path: playwright-report
-
-  # Builds the app on Expo's servers and sends it to the testers, on Google
-  # Play's internal testing and on TestFlight. See the README.
-  release:
-    name: Release (${{ matrix.platform }})
-    needs: [test, e2e]
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    # One job per platform, so either can fail and run again without the other
-    strategy:
-      fail-fast: false
-      matrix:
-        platform: [android, ios]
-    env:
-      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-    steps:
-      - name: Check Setup
-        run: |
-          if [ -z "$EXPO_TOKEN" ]; then
-            echo "::error::The EXPO_TOKEN secret is missing. See \"Setup\" in the README."
-            exit 1
-          fi
-
-      - name: Checkout Repo
-        uses: actions/checkout@v7
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-
-      - name: Install Dependencies
-        run: bun install --frozen-lockfile
-
-      # Doesn't wait, because a build can queue for hours. The log links to it.
-      - name: Build and Submit
-        run: >-
-          bunx eas-cli@$EAS_VERSION build --platform ${{ matrix.platform }}
-          --profile production --auto-submit --non-interactive --no-wait
 
   # Publishes the pull request to the preview app, and comments a QR code to open
   # it. Builds that app only when no earlier build has the same native code.
