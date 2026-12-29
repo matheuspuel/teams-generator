@@ -55,7 +55,7 @@ A tag builds the app for Android and iOS on [Expo's servers](https://docs.expo.d
    ```
 
    ```sh
-   git tag v1.8.0 && git push origin v1.8.0
+   git tag v2.0.0 && git push origin v2.0.0
    ```
 
 3. [`release.yml`](.github/workflows/release.yml) waits until the commit has passed CI, then starts the builds. It ends there: its log links to the builds on expo.dev, where you see whether they reached the stores.
