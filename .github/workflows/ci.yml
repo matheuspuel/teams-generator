@@ -1,0 +1,195 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    types: [opened, reopened, synchronize, closed]
+
+permissions:
+  contents: read
+
+concurrency:
+  # The number comes first because a merged pull request has `main` as its ref,
+  # and must not share the group of the release.
+  group: ${{ github.workflow }}-${{ github.event.number || github.ref }}
+  # Never stop a release halfway
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  EAS_VERSION: 28.5.0
+
+jobs:
+  test:
+    name: Test
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Test
+        run: bun run test:coverage
+
+      # Finds imports and syntax that the phones can't run
+      - name: Bundle
+        run: bun run bundle
+
+  e2e:
+    name: End-to-end tests
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Install Browser
+        run: bunx playwright install --with-deps chromium
+
+      - name: Test
+        run: bun run test:e2e
+
+      - name: Upload Report
+        uses: actions/upload-artifact@v6
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report
+
+  # Builds the app on Expo's servers and sends it to the testers, on Google
+  # Play's internal testing and on TestFlight. See the README.
+  release:
+    name: Release (${{ matrix.platform }})
+    needs: [test, e2e]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # One job per platform, so either can fail and run again without the other
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [android, ios]
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+    steps:
+      - name: Check Setup
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::The EXPO_TOKEN secret is missing. See \"Setup\" in the README."
+            exit 1
+          fi
+
+      - name: Checkout Repo
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      # Doesn't wait, because a build can queue for hours. The log links to it.
+      - name: Build and Submit
+        run: >-
+          bunx eas-cli@$EAS_VERSION build --platform ${{ matrix.platform }}
+          --profile production --auto-submit --non-interactive --no-wait
+
+  # Publishes the pull request to the preview app, and comments a QR code to open
+  # it. Builds that app only when no earlier build has the same native code.
+  preview:
+    name: Preview
+    needs: [test, e2e]
+    # GitHub gives no secrets to forks and Dependabot, so those are only tested
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      APP_VARIANT: preview
+    steps:
+      - name: Check Setup
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::The EXPO_TOKEN secret is missing. See \"Setup\" in the README."
+            exit 1
+          fi
+
+      - name: Checkout Repo
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Setup EAS
+        uses: expo/expo-github-action@v9
+        with:
+          eas-version: ${{ env.EAS_VERSION }}
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build or Update
+        uses: expo/expo-github-action/continuous-deploy-fingerprint@v9
+        with:
+          profile: pr-preview
+          branch: pr-${{ github.event.number }}
+          environment: preview
+          platform: all
+          app-scheme: teams-generator-preview
+
+  preview-cleanup:
+    name: Delete preview
+    if: >-
+      github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      BRANCH: pr-${{ github.event.number }}
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Delete Updates
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then echo "Without EXPO_TOKEN, nothing was published."; exit 0; fi
+          if ! output=$(bunx eas-cli@$EAS_VERSION branch:delete "$BRANCH" --non-interactive 2>&1); then
+            echo "$output"
+            # The pull request may have closed before anything was published
+            grep -q "Could not find branch" <<< "$output"
+          fi

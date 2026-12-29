@@ -38,3 +38,44 @@ bun run test:e2e # End-to-end tests, using the web version of the app
 ```
 
 The end-to-end tests need a browser, that can be installed with `bunx playwright install chromium`.
+
+### CI
+
+[`ci.yml`](.github/workflows/ci.yml) tests every pull request and every push to `main`. After the tests pass:
+
+- **Pushes to `main`** build the app for Android and iOS on [Expo's servers](https://docs.expo.dev/build/introduction/) and send it to the testers, on Google Play's internal testing and on TestFlight. The job ends when the builds start, and its log links to them. Releasing to everyone is done by hand in the Play Console and in App Store Connect.
+- **Pull requests** are published to the preview app, on Android and iOS. Closing the pull request deletes its updates.
+
+Raise `version` in `package.json` in the first pull request after a version is released on the App Store, because Apple refuses more builds of a released version. Expo raises the build numbers itself.
+
+#### Open a pull request on a phone
+
+One app, *Teams Generator (preview)*, opens every pull request, beside the real app.
+
+1. Open the *Build Permalink* in the pull request's Expo comment and install that build, unless you have it already. A new build takes a while to finish.
+2. Scan the QR code in the same comment.
+
+The app is built again only when the native code changes, such as after adding a native package. Otherwise only the JavaScript is published. The app opens only pull requests with the same native code as the installed build.
+
+#### Setup
+
+Needed only once.
+
+1. Create a token in [Expo's settings](https://expo.dev/settings/access-tokens) and add it to the repository's Actions secrets as `EXPO_TOKEN`.
+2. Register the iPhones that will open previews. New ones need a new build.
+
+   ```sh
+   bunx eas-cli@latest device:create
+   ```
+
+3. Make the first preview builds by hand, choosing all platforms, because Expo asks before it creates the signing keys.
+
+   ```sh
+   bun run build:pr-preview
+   ```
+
+4. Check that Expo has the keys to submit to the stores: a [Google service account key](https://expo.fyi/creating-google-service-account) for Android and an App Store Connect API key for iOS, both in the `production` profile.
+
+   ```sh
+   bunx eas-cli@latest credentials
+   ```

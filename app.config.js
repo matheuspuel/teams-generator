@@ -19,7 +19,11 @@ const getConfig = () => ({
   slug: 'teams-generator',
   owner: 'matheuspuel',
   version: packageJSON.version,
-  runtimeVersion: versionWithZeroPatch(packageJSON.version),
+  // Ties each preview update to the builds with the same native code
+  runtimeVersion:
+    envName === 'preview'
+      ? { policy: 'fingerprint' }
+      : versionWithZeroPatch(packageJSON.version),
   icon: './assets/icon.png',
   orientation: 'portrait',
   userInterfaceStyle: 'automatic',
@@ -41,7 +45,16 @@ const getConfig = () => ({
     : { enabled: false },
   assetBundlePatterns: ['**/*'],
   experiments: { typedRoutes: true },
-  scheme: 'teams-generator',
+  // The preview has its own scheme, so its links don't open the other variants.
+  // The CI workflow uses it too.
+  scheme:
+    'teams-generator' +
+    matchEnv({
+      production: '',
+      staging: '',
+      preview: '-preview',
+      development: '',
+    }),
   android: {
     package:
       'dev.matheuspuel.sorteiotimes' +
@@ -83,7 +96,15 @@ const getConfig = () => ({
         preview: '.preview',
         development: '.development',
       }),
-    icon: './assets/ios-icon.png',
+    icon:
+      './assets/ios-icon' +
+      matchEnv({
+        production: '',
+        staging: '',
+        preview: '-preview',
+        development: '',
+      }) +
+      '.png',
     infoPlist: {
       CFBundleAllowMixedLocalizations: true,
       CFBundleDocumentTypes: [
@@ -107,6 +128,7 @@ const getConfig = () => ({
     eas: { projectId: '3bb86839-e6c3-4a30-8246-440f8517683d' },
   },
   plugins: [
+    ['expo-dev-client', { addGeneratedScheme: envName !== 'preview' }],
     'expo-sharing',
     'expo-font',
     'expo-system-ui',

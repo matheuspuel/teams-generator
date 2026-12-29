@@ -22,6 +22,14 @@
       "distribution": "internal",
       "bun": "1.4.5"
     },
+    "pr-preview": {
+      "channel": "pr-preview",
+      "environment": "preview",
+      "env": { "APP_VARIANT": "preview" },
+      "developmentClient": true,
+      "distribution": "internal",
+      "bun": "1.4.5"
+    },
     "staging": {
       "env": { "APP_VARIANT": "staging" },
       "distribution": "internal",
@@ -35,6 +43,9 @@
     }
   },
   "submit": {
-    "production": { "ios": { "ascAppId": "6476064177" } }
+    "production": {
+      "android": { "track": "internal" },
+      "ios": { "ascAppId": "6476064177" }
+    }
   }
 }
