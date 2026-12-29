@@ -9,13 +9,13 @@ import {
 } from 'src/datatypes/Player'
 
 export type GroupOrderType = Schema.Schema.Type<typeof GroupOrderType>
-export const GroupOrderType = Schema.Literal(
+export const GroupOrderType = Schema.Literals([
   'name',
   'position',
   'rating',
   'active',
   'date',
-)
+])
 
 export type GroupOrder = Schema.Schema.Type<typeof GroupOrder>
 export const GroupOrder = Schema.NonEmptyArray(
@@ -50,7 +50,7 @@ export const toOrder =
     pipe(
       order,
       Array.map(v =>
-        pipe(typeToOrder(v._tag)(args), v.reverse ? Order.reverse : identity),
+        pipe(typeToOrder(v._tag)(args), v.reverse ? Order.flip : identity),
       ),
       Order.combineAll,
     )

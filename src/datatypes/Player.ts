@@ -38,11 +38,10 @@ const getPositionAndIndex =
       identity<
         ReadonlyArray<Position.StaticPosition | Position.CustomPosition>
       >(args.modality.positions),
-      Array.findFirst((po, i) =>
-        po.abbreviation === player.positionAbbreviation
-          ? Option.some({ position: po, index: i })
-          : Option.none(),
+      Array.findFirstWithIndex(
+        po => po.abbreviation === player.positionAbbreviation,
       ),
+      Option.map(([position, index]) => ({ position, index })),
       Option.getOrNull,
     )
 
@@ -90,7 +89,7 @@ export const listToString =
   (players: Array<Player>): string =>
     pipe(
       players,
-      Array.sortBy(PositionOrd(args), Order.reverse(RatingOrd), NameOrd),
+      Array.sortBy(PositionOrd(args), Order.flip(RatingOrd), NameOrd),
       Array.map(toString(args)),
       Array.join('\n'),
     )

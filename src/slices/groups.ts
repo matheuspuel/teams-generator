@@ -18,14 +18,7 @@ import type { RootState } from 'src/state'
 import { Id } from 'src/utils/Entity'
 
 export type GroupsState = { [groupId: Id]: Group }
-const GroupsState_ = Schema.Record({
-  key: Id.pipe(Schema.typeSchema),
-  value: Group.Group,
-})
-export const GroupsState: Schema.Schema<
-  GroupsState,
-  Schema.Schema.Encoded<typeof GroupsState_>
-> = GroupsState_
+export const GroupsState = Schema.Record(Id, Group.Group)
 
 export const getModality =
   (modality: Modality.Reference) =>

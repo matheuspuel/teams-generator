@@ -1,6 +1,5 @@
-import { FileSystem } from '@effect/platform'
-import { SystemError } from '@effect/platform/Error'
-import { Effect, Layer, Option } from 'effect'
+import { ByteSize, Effect, FileSystem, Layer, Option, Stream } from 'effect'
+import { systemError } from 'effect/PlatformError'
 import * as ExpoFileSystem from 'expo-file-system'
 
 export const FileSystemExpo = Layer.succeed(
@@ -11,20 +10,20 @@ export const FileSystemExpo = Layer.succeed(
         const exists = yield* Effect.try({
           try: () => new ExpoFileSystem.File(path).exists,
           catch: e =>
-            new SystemError({
+            systemError({
               method: 'access',
               module: 'FileSystem',
-              reason: 'Unknown',
+              _tag: 'Unknown',
               cause: e,
               pathOrDescriptor: path,
             }),
         })
         if (exists) return yield* Effect.void
         return yield* Effect.fail(
-          new SystemError({
+          systemError({
             method: 'access',
             module: 'FileSystem',
-            reason: 'NotFound',
+            _tag: 'NotFound',
             pathOrDescriptor: path,
             description: 'No such file or directory',
           }),
@@ -38,15 +37,16 @@ export const FileSystemExpo = Layer.succeed(
         try: () =>
           new ExpoFileSystem.File(from).copy(new ExpoFileSystem.File(to)),
         catch: e =>
-          new SystemError({
+          systemError({
             method: 'copyFile',
             module: 'FileSystem',
-            reason: 'Unknown',
+            _tag: 'Unknown',
             cause: e,
             pathOrDescriptor: `from: ${from}, to: ${to}`,
           }),
       }),
     link: () => Effect.die('not implemented'),
+    lstat: () => Effect.die('not implemented'),
     makeDirectory: (path, options) =>
       Effect.try({
         try: () =>
@@ -55,10 +55,10 @@ export const FileSystemExpo = Layer.succeed(
             idempotent: true,
           }),
         catch: e =>
-          new SystemError({
+          systemError({
             method: 'makeDirectory',
             module: 'FileSystem',
-            reason: 'Unknown',
+            _tag: 'Unknown',
             cause: e,
             pathOrDescriptor: path,
           }),
@@ -68,15 +68,16 @@ export const FileSystemExpo = Layer.succeed(
     makeTempFile: () => Effect.die('not implemented'),
     makeTempFileScoped: () => Effect.die('not implemented'),
     open: () => Effect.die('not implemented'),
+    readDirectoryEntries: () => Effect.die('not implemented'),
     readDirectory: () => Effect.die('not implemented'),
     readFile: path =>
       Effect.tryPromise({
         try: () => new ExpoFileSystem.File(path).bytes(),
         catch: e =>
-          new SystemError({
+          systemError({
             method: 'readFile',
             module: 'FileSystem',
-            reason: 'Unknown',
+            _tag: 'Unknown',
             cause: e,
             pathOrDescriptor: path,
           }),
@@ -87,10 +88,10 @@ export const FileSystemExpo = Layer.succeed(
       Effect.try({
         try: () => new ExpoFileSystem.File(path).delete(),
         catch: e =>
-          new SystemError({
+          systemError({
             method: 'remove',
             module: 'FileSystem',
-            reason: 'Unknown',
+            _tag: 'Unknown',
             cause: e,
             pathOrDescriptor: path,
           }),
@@ -100,10 +101,10 @@ export const FileSystemExpo = Layer.succeed(
       Effect.try({
         try: () => new ExpoFileSystem.File(path),
         catch: e =>
-          new SystemError({
+          systemError({
             method: 'stat',
             module: 'FileSystem',
-            reason: 'Unknown',
+            _tag: 'Unknown',
             cause: e,
             pathOrDescriptor: path,
           }),
@@ -111,10 +112,10 @@ export const FileSystemExpo = Layer.succeed(
         Effect.filterOrFail(
           _ => _.exists,
           () =>
-            new SystemError({
+            systemError({
               method: 'stat',
               module: 'FileSystem',
-              reason: 'NotFound',
+              _tag: 'NotFound',
               pathOrDescriptor: path,
               description: 'No such file or read operation denied',
             }),
@@ -124,25 +125,25 @@ export const FileSystemExpo = Layer.succeed(
           mtime: Option.none(),
           atime: Option.none(),
           birthtime: Option.none(),
-          dev: 0,
+          dev: 0n,
           ino: Option.none(),
           mode: 0,
           nlink: Option.none(),
           uid: Option.none(),
           gid: Option.none(),
           rdev: Option.none(),
-          size: FileSystem.Size(_.size),
+          size: ByteSize.bytes(_.size),
           blksize: Option.none(),
           blocks: Option.none(),
         })),
-        Effect.orElse(() =>
+        Effect.catch(() =>
           Effect.try({
             try: () => new ExpoFileSystem.Directory(path),
             catch: e =>
-              new SystemError({
+              systemError({
                 method: 'stat',
                 module: 'FileSystem',
-                reason: 'Unknown',
+                _tag: 'Unknown',
                 cause: e,
                 pathOrDescriptor: path,
               }),
@@ -150,10 +151,10 @@ export const FileSystemExpo = Layer.succeed(
             Effect.filterOrFail(
               _ => _.exists,
               () =>
-                new SystemError({
+                systemError({
                   method: 'stat',
                   module: 'FileSystem',
-                  reason: 'NotFound',
+                  _tag: 'NotFound',
                   pathOrDescriptor: path,
                   description: 'No such directory or access denied',
                 }),
@@ -163,14 +164,14 @@ export const FileSystemExpo = Layer.succeed(
               mtime: Option.none(),
               atime: Option.none(),
               birthtime: Option.none(),
-              dev: 0,
+              dev: 0n,
               ino: Option.none(),
               mode: 0,
               nlink: Option.none(),
               uid: Option.none(),
               gid: Option.none(),
               rdev: Option.none(),
-              size: FileSystem.Size(_.size ?? 0),
+              size: ByteSize.bytes(_.size ?? 0),
               blksize: Option.none(),
               blocks: Option.none(),
             })),
@@ -180,19 +181,15 @@ export const FileSystemExpo = Layer.succeed(
     symlink: () => Effect.die('not implemented'),
     truncate: () => Effect.die('not implemented'),
     utimes: () => Effect.die('not implemented'),
-    watch: () => Effect.die('not implemented'),
-    writeFile: (
-      path: string,
-      data: Uint8Array,
-      _options?: FileSystem.WriteFileOptions,
-    ) =>
+    watch: () => Stream.die('not implemented'),
+    writeFile: (path, data) =>
       Effect.try({
         try: () => new ExpoFileSystem.File(path).write(data),
         catch: e =>
-          new SystemError({
+          systemError({
             method: 'writeFile',
             module: 'FileSystem',
-            reason: 'Unknown',
+            _tag: 'Unknown',
             cause: e,
             pathOrDescriptor: path,
           }),

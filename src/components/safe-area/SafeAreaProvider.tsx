@@ -17,7 +17,7 @@ export const SafeAreaProvider = (props: SafeAreaProviderProps) => {
     <RawSafeAreaProvider_
       children={props.children}
       initialMetrics={pipe(
-        SafeAreaService.initialMetrics(),
+        SafeAreaService.use(_ => _.initialMetrics()),
         Effect.map(Option.getOrUndefined),
         runtime.runSync,
       )}

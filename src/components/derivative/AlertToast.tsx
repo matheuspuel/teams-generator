@@ -21,8 +21,9 @@ export const AlertToast = () => {
       KeyboardController.dismiss()
     }
   }, [alert])
+  // The space around the toast should not block the content below it
   return alert === null ? null : (
-    <View justify="end" absolute={insets}>
+    <View justify="end" absolute={insets} pointerEvents="box-none">
       <Animated.View
         entering={SlideInRight.duration(ANIMATION_DURATION)}
         exiting={SlideOutRight.duration(ANIMATION_DURATION)}

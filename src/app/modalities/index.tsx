@@ -1,5 +1,3 @@
-import AddIcon from '@expo/material-symbols/add.xml'
-import { Data } from 'effect'
 import { router, Stack } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
@@ -10,6 +8,7 @@ import {
   Txt,
   View,
 } from 'src/components'
+import { HeaderToolbar } from 'src/components/custom/HeaderToolbar'
 import { useTheme } from 'src/contexts/Theme'
 import type { Modality } from 'src/datatypes'
 import { staticModalities } from 'src/datatypes/Modality'
@@ -20,18 +19,22 @@ import { getModality } from 'src/slices/groups'
 export default function ModalityListScreen() {
   const insets = useSafeAreaInsets()
   const { colors } = useTheme()
-  const modalities = useSelector(s =>
-    Data.array([...s.customModalities, ...staticModalities]),
-  )
+  const modalities = useSelector(s => [
+    ...s.customModalities,
+    ...staticModalities,
+  ])
   return (
     <SafeAreaView flex={1} edges={['left', 'right']}>
       <Stack.Title>{t('Modalities')}</Stack.Title>
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button
-          onPress={() => router.navigate(`/modalities/create`)}
-          icon={AddIcon}
-        />
-      </Stack.Toolbar>
+      <HeaderToolbar
+        buttons={[
+          {
+            icon: 'add',
+            label: t('New modality'),
+            onPress: () => router.navigate(`/modalities/create`),
+          },
+        ]}
+      />
       <FlatList
         data={modalities}
         keyExtractor={m => m.id}

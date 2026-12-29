@@ -8,7 +8,7 @@ export const getUnorderedEquivalence = <A>(
     pipe(
       as,
       A.matchLeft({
-        onEmpty: () => A.isEmptyArray(bs),
+        onEmpty: () => A.isArrayEmpty(bs),
         onNonEmpty: (a, as_) =>
           pipe(
             A.findFirstIndex(bs, _ => Eq(_, a)),

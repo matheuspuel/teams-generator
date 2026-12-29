@@ -1,10 +1,10 @@
 import { Number, Order, Schema } from 'effect'
 
 export class Parameters extends Schema.Class<Parameters>('Parameters')({
-  teamsCountMethod: Schema.Union(
+  teamsCountMethod: Schema.Union([
     Schema.Struct({ _tag: Schema.Literal('count') }),
     Schema.Struct({ _tag: Schema.Literal('playersRequired') }),
-  ),
+  ]),
   teamsCount: Schema.Number,
   playersRequired: Schema.Number,
   position: Schema.Boolean,

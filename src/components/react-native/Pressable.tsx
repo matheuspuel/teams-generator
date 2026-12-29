@@ -1,5 +1,6 @@
 import { pipe } from 'effect'
 import * as React from 'react'
+import { Platform } from 'react-native'
 import { BorderlessButton, RectButton } from 'react-native-gesture-handler'
 import type {
   AbsolutePositionProps,
@@ -35,6 +36,9 @@ export type PressableProps = PressableStyleProps & {
   rippleOpacity?: number
   borderless?: boolean
   foreground?: boolean
+  label?: string
+  role?: 'button' | 'checkbox' | 'radio'
+  isChecked?: boolean
   children: React.ReactNode
 }
 
@@ -55,6 +59,18 @@ export const Pressable = (props: PressableProps) => {
       underlayColor={props.rippleColor?.toHex()}
       borderless={props.borderless}
       foreground={props.foreground}
+      accessibilityLabel={props.label}
+      accessibilityRole={props.role ?? 'button'}
+      accessibilityState={{
+        disabled: props.isEnabled === false,
+        checked: props.isChecked,
+      }}
+      // The accessibility props above are only fully supported on Android and iOS
+      {...(Platform.OS === 'web' && {
+        role: props.role ?? 'button',
+        'aria-checked': props.isChecked,
+        'aria-disabled': props.isEnabled === false,
+      })}
       style={{
         padding: props?.p,
         paddingHorizontal: props?.px,

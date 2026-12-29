@@ -3,16 +3,14 @@ import * as ExpoSharing from 'expo-sharing'
 import { Share as RNShare } from 'react-native'
 import { ShareService } from '.'
 
-export const ShareServiceDefault = ShareService.context({
+export const ShareServiceDefault = Layer.succeed(ShareService, {
   shareMessage: (args: { title: string; message: string }) =>
-    Effect.tryPromise(() => RNShare.share(args)).pipe(
-      Effect.catchAll(() => Effect.void),
-    ),
+    Effect.tryPromise(() => RNShare.share(args)).pipe(Effect.ignore),
   shareFile: (args: { title: string; uri: string; mimeType?: string }) =>
     Effect.tryPromise(() =>
       ExpoSharing.shareAsync(args.uri, {
         dialogTitle: args.title,
         mimeType: args.mimeType,
       }),
-    ).pipe(Effect.catchAll(() => Effect.void)),
-}).pipe(Layer.succeedContext)
+    ).pipe(Effect.ignore),
+})

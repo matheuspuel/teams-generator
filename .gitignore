@@ -71,3 +71,7 @@ dist/
 
 expo-env.d.ts
 # @end expo-cli
+
+# Playwright
+test-results/
+playwright-report/

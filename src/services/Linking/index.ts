@@ -1,19 +1,10 @@
-import { Context, Effect, Stream } from 'effect'
+import { Context, type Effect, type Stream } from 'effect'
 
-export class Linking extends Context.Tag('Linking')<
+export class Linking extends Context.Service<
   Linking,
   {
     openURL: (url: string) => Effect.Effect<void>
     getInitialURL: () => Effect.Effect<string | null>
     startLinkingStream: () => Stream.Stream<string>
   }
->() {
-  static openURL = Effect.serviceFunctionEffect(Linking, _ => _.openURL)
-  static getInitialURL = Effect.serviceFunctionEffect(
-    Linking,
-    _ => _.getInitialURL,
-  )
-  static startLinkingStream = (
-    ...args: Parameters<Linking['Type']['startLinkingStream']>
-  ) => Stream.flatMap(Linking, _ => _.startLinkingStream(...args))
-}
+>()('Linking') {}

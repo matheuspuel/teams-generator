@@ -1,7 +1,7 @@
-import { Data, Effect } from 'effect'
+import { Context, Data, type Effect } from 'effect'
 import type { NonEmptyArray } from 'effect/Array'
 
-export class DocumentPicker extends Effect.Tag('DocumentPicker')<
+export class DocumentPicker extends Context.Service<
   DocumentPicker,
   {
     getDocument: (args?: {
@@ -11,7 +11,7 @@ export class DocumentPicker extends Effect.Tag('DocumentPicker')<
       DocumentPickerError | CanceledOperationError
     >
   }
->() {}
+>()('DocumentPicker') {}
 
 export class DocumentPickerError extends Data.TaggedError(
   'DocumentPickerError',

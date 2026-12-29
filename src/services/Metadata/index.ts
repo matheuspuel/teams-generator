@@ -1,4 +1,4 @@
-import { Effect } from 'effect'
+import { Context, type Effect } from 'effect'
 
 export type Metadata = {
   installation: { id: string }
@@ -22,7 +22,7 @@ export type Metadata = {
   }
 }
 
-export class MetadataService extends Effect.Tag('MetadataService')<
+export class MetadataService extends Context.Service<
   MetadataService,
   { get: () => Effect.Effect<Metadata> }
->() {}
+>()('MetadataService') {}

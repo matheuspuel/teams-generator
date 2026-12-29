@@ -3,7 +3,7 @@ import { makeStateMachineContext } from '@matheuspuel/state-machine/react'
 import { Array, Option, pipe } from 'effect'
 import { Abbreviation } from 'src/datatypes/Position'
 
-const modalityFormStateMachine = Form.Struct({
+export const modalityFormStateMachine = Form.Struct({
   name: Form.Field.TrimNonEmptyString,
   positions: Form.Array(
     Form.Struct({

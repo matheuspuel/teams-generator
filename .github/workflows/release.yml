@@ -1,0 +1,98 @@
+name: Release
+
+# A tag such as `v1.2.0` builds the app on Expo's servers and sends it to the
+# testers, on Google Play's internal testing and on TestFlight. Releasing it to
+# everyone is done by hand. See the README.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  EAS_VERSION: 28.5.0
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v7
+
+      - name: Check Version
+        run: |
+          version=$(jq -r .version package.json)
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but the version in package.json is $version."
+            exit 1
+          fi
+
+      - name: Check CI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          place=$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$GITHUB_SHA" --jq .status)
+          if [ "$place" != identical ] && [ "$place" != behind ]; then
+            echo "::error::This commit isn't on main. Merge it first, then tag main."
+            exit 1
+          fi
+          runs="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=main"
+          for try in $(seq 100); do
+            state=$(gh api "$runs" --jq '.workflow_runs[0] | if . == null then "missing" else .conclusion // "running" end')
+            case "$state" in
+              success) exit 0 ;;
+              running) echo "Waiting for CI to finish" ;;
+              missing)
+                # GitHub can take a moment to list a run
+                if [ "$try" -gt 5 ]; then
+                  echo "::error::CI never ran for this commit. Tag the latest commit on main."
+                  exit 1
+                fi ;;
+              *)
+                echo "::error::CI for this commit ended as '$state'. Run it again, then this workflow."
+                exit 1 ;;
+            esac
+            sleep 20
+          done
+          echo "::error::CI is still running. Run this workflow again when it's done."
+          exit 1
+
+  release:
+    name: Release (${{ matrix.platform }})
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # One job per platform, so either can fail and run again without the other
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [android, ios]
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      PLATFORM: ${{ matrix.platform }}
+    steps:
+      - name: Check Setup
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::The EXPO_TOKEN secret is missing. See \"Setup\" in the README."
+            exit 1
+          fi
+
+      - name: Checkout Repo
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      # Doesn't wait, because a build can queue for hours. The log links to it.
+      - name: Build and Submit
+        run: >-
+          bunx eas-cli@$EAS_VERSION build --platform "$PLATFORM" --profile production
+          --auto-submit --non-interactive --no-wait --message "$GITHUB_REF_NAME"

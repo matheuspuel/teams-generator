@@ -1,6 +1,7 @@
 import { router, Stack } from 'expo-router'
 import { MaterialIcons, Pressable, Row, Txt, View } from 'src/components'
 import { useTheme } from 'src/contexts/Theme'
+import { t } from 'src/i18n'
 
 export const CenterModal = (props: {
   title?: string
@@ -55,7 +56,12 @@ const Header = (props: { title: string }) => {
       <Txt flex={1} align="left" m={8} size={16} weight={600}>
         {props.title}
       </Txt>
-      <Pressable p={8} round={4} onPress={() => router.back()}>
+      <Pressable
+        label={t('Close')}
+        p={8}
+        round={4}
+        onPress={() => router.back()}
+      >
         <MaterialIcons name="close" color={colors.gray} />
       </Pressable>
     </Row>

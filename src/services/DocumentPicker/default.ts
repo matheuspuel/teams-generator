@@ -5,7 +5,7 @@ import { enforceErrorInstance } from 'src/utils/Error'
 import type { DeepMutable } from 'src/utils/types'
 import { CanceledOperationError, DocumentPicker, DocumentPickerError } from '.'
 
-export const DocumentPickerDefault = DocumentPicker.context({
+export const DocumentPickerDefault = Layer.succeed(DocumentPicker, {
   getDocument: (args?: { type?: NonEmptyReadonlyArray<string> }) =>
     pipe(
       Effect.tryPromise({
@@ -26,8 +26,8 @@ export const DocumentPickerDefault = DocumentPicker.context({
       ),
       Effect.map(r => r.assets),
       Effect.flatMap(as =>
-        Array.head<{ uri: string }>(as).pipe(
-          Effect.orElseFail(
+        Effect.fromOption(Array.head<{ uri: string }>(as)).pipe(
+          Effect.mapError(
             () =>
               new DocumentPickerError({
                 cause: new Error('No assets received'),
@@ -36,4 +36,4 @@ export const DocumentPickerDefault = DocumentPicker.context({
         ),
       ),
     ),
-}).pipe(Layer.succeedContext)
+})

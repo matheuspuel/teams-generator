@@ -1,5 +1,11 @@
-import { type FileSystem, Path } from '@effect/platform'
-import { Layer, LogLevel, Logger, ManagedRuntime, pipe } from 'effect'
+import {
+  type FileSystem,
+  Layer,
+  ManagedRuntime,
+  Path,
+  References,
+  pipe,
+} from 'effect'
 import { Alert } from 'src/services/Alert'
 import type { DocumentPicker } from 'src/services/DocumentPicker'
 import { IdGenerator } from 'src/services/IdGenerator'
@@ -19,8 +25,6 @@ import { RepositoryDefault } from './services/Repositories/default'
 import { ShareServiceDefault } from './services/Share/default'
 import { SplashScreenDefault } from './services/SplashScreen/default'
 
-const DEV_MINIMUM_LOG_LEVEL = LogLevel.Debug
-
 export type AppRequirements =
   | SplashScreen
   | Repository
@@ -38,7 +42,6 @@ const appLayer = pipe(
   Layer.empty,
   Layer.provideMerge(
     Layer.mergeAll(
-      FileSystemExpo,
       Path.layer,
       FileSystemDirectoriesExpo,
       DocumentPickerDefault,
@@ -50,11 +53,13 @@ const appLayer = pipe(
       SafeAreaService.Default,
     ),
   ),
+  Layer.provideMerge(FileSystemExpo),
   Layer.provideMerge(RepositoryDefault),
   Layer.provideMerge(AsyncStorageDefault),
   Layer.provideMerge(
-    Logger.minimumLogLevel(
-      envName === 'development' ? DEV_MINIMUM_LOG_LEVEL : LogLevel.Info,
+    Layer.succeed(
+      References.MinimumLogLevel,
+      envName === 'development' ? 'Debug' : 'Info',
     ),
   ),
 )

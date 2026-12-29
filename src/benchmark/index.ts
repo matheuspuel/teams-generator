@@ -1,93 +1,17 @@
-// oxlint-disable no-console
-
-import { Semigroup } from '@effect/typeclass'
 import * as Benchmark from 'benchmark'
-import { Arbitrary, Array, Effect, FastCheck, Match, pipe } from 'effect'
-import { constant } from 'effect/Function'
+import { Arbitrary, Effect } from 'effect'
 import { Player } from 'src/datatypes'
 import { soccer } from 'src/datatypes/Modality'
-import {
-  type Criteria,
-  distributeTeams,
-  getFitOrdFromCriteria,
-} from 'src/datatypes/TeamsGenerator'
-import { getCombinationsIndices } from 'src/utils/Combinations'
-import { combineAllNonEmpty } from 'src/utils/datatypes/Semigroup'
+import { type Criteria, distributeTeams } from 'src/datatypes/TeamsGenerator'
+import { distributeTeamsUsingCombinations } from 'src/mocks/bruteForceTeams'
 
-// oxlint-disable-next-line typescript/no-non-null-assertion
-const sample1 = FastCheck.sample(
-  FastCheck.array(Arbitrary.make(Player.Player), {
+const sample1 = Arbitrary.sampleEffect(
+  Arbitrary.array(Arbitrary.schema(Player.Player), {
     minLength: 8,
     maxLength: 8,
   }),
-  1,
-)[0]!
-
-const getAllCombinationsOfSubListsWithEqualLength =
-  (numOfLists: number) =>
-  <A>(as: Array<A>): Array<Array<Array<A>>> =>
-    numOfLists <= 1
-      ? [[as]]
-      : pipe(
-          getCombinationsIndices(Math.floor(as.length / numOfLists))(
-            Array.length(as),
-          ),
-          Array.map(is =>
-            pipe(
-              as,
-              Array.partition((_, i) => is.includes(i)),
-              ([cs, bs]) =>
-                pipe(
-                  getAllCombinationsOfSubListsWithEqualLength(numOfLists - 1)(
-                    cs,
-                  ),
-                  Array.map(Array.prepend(bs)),
-                ),
-            ),
-          ),
-          Array.flatten,
-        )
-
-const getAllCombinationsOfSubListsWithFixedLength =
-  (listLength: number) =>
-  <A>(as: Array<A>): Array<Array<Array<A>>> =>
-    as.length <= listLength
-      ? [[as]]
-      : pipe(
-          getCombinationsIndices(listLength)(as.length),
-          Array.flatMap(is =>
-            pipe(
-              as,
-              Array.partition((_, i) => is.includes(i)),
-              ([bs, as]) =>
-                pipe(
-                  getAllCombinationsOfSubListsWithFixedLength(listLength)(bs),
-                  Array.map(Array.prepend(as)),
-                ),
-            ),
-          ),
-        )
-
-const distributeTeamsUsingCombinations: typeof distributeTeams = args =>
-  Effect.sync(() =>
-    pipe(
-      args.criteria.distribution,
-      Match.valueTags({
-        numOfTeams: ({ numOfTeams }) =>
-          getAllCombinationsOfSubListsWithEqualLength(numOfTeams)(args.players),
-        fixedNumberOfPlayers: ({ fixedNumberOfPlayers }) =>
-          getAllCombinationsOfSubListsWithFixedLength(fixedNumberOfPlayers)(
-            args.players,
-          ),
-      }),
-      Array.match({
-        onEmpty: constant([]),
-        onNonEmpty: combineAllNonEmpty(
-          Semigroup.min(getFitOrdFromCriteria(args)),
-        ),
-      }),
-    ),
-  )
+  { count: 1 },
+).pipe(Effect.runSync)[0]!
 
 const criteria1: Criteria = {
   position: true,

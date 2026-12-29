@@ -7,11 +7,11 @@ import {
   type PanGestureHandlerEventPayload,
 } from 'react-native-gesture-handler'
 import Animated, {
-  runOnJS,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from 'react-native-reanimated'
+import { scheduleOnRN } from 'react-native-worklets'
 import { Txt, View } from 'src/components'
 import { useTheme } from 'src/contexts/Theme'
 import { Rating } from 'src/datatypes'
@@ -68,7 +68,7 @@ export const RatingSlider = ({
     .onFinalize(e => {
       const n = getResultPercentage(e)
       position.value = withTiming(n * width)
-      runOnJS(onChange)(n)
+      scheduleOnRN(onChange, n)
     })
   const animatedStyles = useAnimatedStyle(() => ({
     transform: [{ translateX: position.value }],

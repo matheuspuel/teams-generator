@@ -1,4 +1,3 @@
-import DeleteIcon from '@expo/material-symbols/delete.xml'
 import { Array, Effect, Match } from 'effect'
 import { router, Stack, useLocalSearchParams } from 'expo-router'
 import { useEffect } from 'react'
@@ -20,6 +19,7 @@ import { BorderlessButton } from 'src/components/derivative/BorderlessButton'
 import { FormLabel } from 'src/components/derivative/FormLabel'
 import { GhostButton } from 'src/components/derivative/GhostButton'
 import { SolidButton } from 'src/components/derivative/SolidButton'
+import { HeaderToolbar } from 'src/components/custom/HeaderToolbar'
 import { useTheme } from 'src/contexts/Theme'
 import { useActions } from 'src/hooks/useSelector'
 import { t } from 'src/i18n'
@@ -60,16 +60,18 @@ function ModalityScreen_() {
       <Stack.Title>
         {modalityId ? t('Edit modality') : t('New modality')}
       </Stack.Title>
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button
-          onPress={() =>
-            modalityId
-              ? router.navigate(`/modalities/${modalityId}/delete`)
-              : router.back()
-          }
-          icon={DeleteIcon}
-        />
-      </Stack.Toolbar>
+      <HeaderToolbar
+        buttons={[
+          {
+            icon: 'delete',
+            label: t('Delete modality'),
+            onPress: () =>
+              modalityId
+                ? router.navigate(`/modalities/${modalityId}/delete`)
+                : router.back(),
+          },
+        ]}
+      />
       <KeyboardAwareScrollView
         mode="layout"
         keyboardShouldPersistTaps="always"
@@ -120,7 +122,7 @@ const NameField = () => {
       {name.error && (
         <Txt align="left" color={colors.error} size={12}>
           {Match.valueTags(name.error, {
-            NoSuchElementException: () => t('Required field'),
+            NoSuchElementError: () => t('Required field'),
           })}
         </Txt>
       )}
@@ -169,10 +171,14 @@ const PositionItem = ({ index }: { index: number }) => {
       <Row align="center">
         <PositionAbbreviationField index={index} />
         <PositionNameField index={index} />
-        <BorderlessButton onPress={() => actions.positions.moveUp(index)}>
+        <BorderlessButton
+          label={t('Move up')}
+          onPress={() => actions.positions.moveUp(index)}
+        >
           <MaterialIcons name="keyboard-arrow-up" />
         </BorderlessButton>
         <BorderlessButton
+          label={t('Delete position')}
           onPress={() => actions.positions.removeItemKeepingAtLeastOne(index)}
           color={colors.error}
         >
@@ -182,8 +188,8 @@ const PositionItem = ({ index }: { index: number }) => {
       {error && (
         <Txt align="left" color={colors.error} size={12}>
           {Match.valueTags(error, {
-            NoSuchElementException: () => t('Required field'),
-            ParseError: () => t('Invalid value'),
+            NoSuchElementError: () => t('Required field'),
+            SchemaError: () => t('Invalid value'),
           })}
         </Txt>
       )}

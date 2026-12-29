@@ -1,16 +1,10 @@
-import AddIcon from '@expo/material-symbols/add.xml'
-import CheckBoxIcon from '@expo/material-symbols/check_box.xml'
-import DeleteIcon from '@expo/material-symbols/delete.xml'
-import EditIcon from '@expo/material-symbols/edit.xml'
-import MoreVertIcon from '@expo/material-symbols/more_vert.xml'
-import SortIcon from '@expo/material-symbols/sort.xml'
-import UploadIcon from '@expo/material-symbols/upload.xml'
-import { Array, Data, Option, pipe } from 'effect'
+import { Array, Option, pipe } from 'effect'
 import { router, Stack, useLocalSearchParams } from 'expo-router'
 import { FlatList, Pressable, SafeAreaView, Txt, View } from 'src/components'
 import { Checkbox } from 'src/components/derivative/Checkbox'
 import { PreRender } from 'src/components/derivative/PreRender'
 import { SolidButton } from 'src/components/derivative/SolidButton'
+import { HeaderToolbar } from 'src/components/custom/HeaderToolbar'
 import { useTheme } from 'src/contexts/Theme'
 import { GroupOrder, Position, Rating } from 'src/datatypes'
 import { useActions, useSelector } from 'src/hooks/useSelector'
@@ -25,62 +19,56 @@ export default function GroupScreen() {
   const { colors } = useTheme()
   const playersIds = useSelector(_ =>
     Option.gen(function* () {
-      const group = yield* Option.fromNullable(_.groups[groupId])
-      const modality = yield* Option.fromNullable(
+      const group = yield* Option.fromNullishOr(_.groups[groupId])
+      const modality = yield* Option.fromNullishOr(
         getGroupModality({ group: { id: groupId } })(_),
       )
       return Array.sort(
         group.players,
         GroupOrder.toOrder(_.groupOrder)({ modality }),
       ).map(_ => _.id)
-    }).pipe(
-      Option.getOrElse(() => []),
-      Data.array,
-    ),
+    }).pipe(Option.getOrElse(() => [])),
   )
   return (
     <SafeAreaView flex={1} edges={['bottom', 'left', 'right']}>
       <Stack.Title>{t('Group')}</Stack.Title>
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button
-          onPress={() => router.navigate(`/groups/${groupId}/players/create`)}
-          icon={AddIcon}
-        />
-        <Stack.Toolbar.Menu icon={MoreVertIcon}>
-          <Stack.Toolbar.MenuAction
-            onPress={actions.groups.key(groupId)?.players.toggleAll}
-            icon={CheckBoxIcon}
-          >
-            {t('Select all')}
-          </Stack.Toolbar.MenuAction>
-          <Stack.Toolbar.MenuAction
-            onPress={() => router.navigate(`/groups/sort`)}
-            icon={SortIcon}
-          >
-            {t('Sort')}
-          </Stack.Toolbar.MenuAction>
-          <Stack.Toolbar.MenuAction
-            onPress={() =>
-              actions.exportGroup({ id: groupId }).pipe(runtime.runPromiseExit)
-            }
-            icon={UploadIcon}
-          >
-            {t('Export group')}
-          </Stack.Toolbar.MenuAction>
-          <Stack.Toolbar.MenuAction
-            onPress={() => router.navigate(`/groups/${groupId}/edit`)}
-            icon={EditIcon}
-          >
-            {t('Edit group')}
-          </Stack.Toolbar.MenuAction>
-          <Stack.Toolbar.MenuAction
-            onPress={() => router.navigate(`/groups/${groupId}/delete`)}
-            icon={DeleteIcon}
-          >
-            {t('Delete group')}
-          </Stack.Toolbar.MenuAction>
-        </Stack.Toolbar.Menu>
-      </Stack.Toolbar>
+      <HeaderToolbar
+        buttons={[
+          {
+            icon: 'add',
+            label: t('New player'),
+            onPress: () => router.navigate(`/groups/${groupId}/players/create`),
+          },
+        ]}
+        menu={[
+          {
+            icon: 'select-all',
+            label: t('Select all'),
+            onPress: () => actions.groups.key(groupId)?.players.toggleAll(),
+          },
+          {
+            icon: 'sort',
+            label: t('Sort'),
+            onPress: () => router.navigate(`/groups/sort`),
+          },
+          {
+            icon: 'upload',
+            label: t('Export group'),
+            onPress: () =>
+              actions.exportGroup({ id: groupId }).pipe(runtime.runPromiseExit),
+          },
+          {
+            icon: 'edit',
+            label: t('Edit group'),
+            onPress: () => router.navigate(`/groups/${groupId}/edit`),
+          },
+          {
+            icon: 'delete',
+            label: t('Delete group'),
+            onPress: () => router.navigate(`/groups/${groupId}/delete`),
+          },
+        ]}
+      />
       <PreRender
         initial={
           <View flex={1} p={8} gap={8}>
@@ -122,8 +110,7 @@ const Item = ({ groupId, playerId }: { groupId: Id; playerId: Id }) => {
     pipe(
       getPlayer({ group: { id: groupId }, player: { id: playerId } })(s),
       player =>
-        player &&
-        Data.struct({
+        player && {
           ...player,
           position: pipe(getGroupModality({ group: { id: groupId } })(s), m =>
             m == null
@@ -132,7 +119,7 @@ const Item = ({ groupId, playerId }: { groupId: Id; playerId: Id }) => {
                   p => p.abbreviation === player.positionAbbreviation,
                 ) ?? null),
           ),
-        }),
+        },
     ),
   )
   if (!player) return null
@@ -152,6 +139,7 @@ const Item = ({ groupId, playerId }: { groupId: Id; playerId: Id }) => {
           actions.groups.key(groupId)?.players.id(playerId)?.active.toggle()
         }
         isSelected={active}
+        label={name}
         m={8}
         mr={-8}
       />

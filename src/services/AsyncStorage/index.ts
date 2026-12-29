@@ -1,17 +1,17 @@
-import { Effect } from 'effect'
-import type { UnknownException } from 'effect/Cause'
+import { Context, type Effect } from 'effect'
+import type { UnknownError } from 'effect/Cause'
 
-export class AsyncStorage extends Effect.Tag('AsyncStorage')<
+export class AsyncStorage extends Context.Service<
   AsyncStorage,
   {
-    getItem: (key: string) => Effect.Effect<string | null, UnknownException>
+    getItem: (key: string) => Effect.Effect<string | null, UnknownError>
     setItem: ({
       key,
       value,
     }: {
       key: string
       value: string
-    }) => Effect.Effect<void, UnknownException>
-    removeItem: (key: string) => Effect.Effect<void, UnknownException>
+    }) => Effect.Effect<void, UnknownError>
+    removeItem: (key: string) => Effect.Effect<void, UnknownError>
   }
->() {}
+>()('AsyncStorage') {}

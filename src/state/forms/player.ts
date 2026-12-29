@@ -4,7 +4,7 @@ import { Option, pipe, Schema } from 'effect'
 import { Rating } from 'src/datatypes'
 import { Abbreviation } from 'src/datatypes/Position'
 
-const playerFormStateMachine = Form.Struct({
+export const playerFormStateMachine = Form.Struct({
   name: Form.Field.TrimNonEmptyString,
   positionAbbreviation: Form.Field.of(Abbreviation.make('a')),
   rating: Form.Field.of<Rating>(5).mapActions(actions => ({

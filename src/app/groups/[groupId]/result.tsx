@@ -1,7 +1,4 @@
-import ShareIcon from '@expo/material-symbols/share.xml'
-import VisibilityIcon from '@expo/material-symbols/visibility.xml'
-import VisibilityOffIcon from '@expo/material-symbols/visibility_off.xml'
-import { Array, Effect, Exit, Option, Order, identity, pipe } from 'effect'
+import { Array, Option, Order, identity, pipe } from 'effect'
 import { Stack, useLocalSearchParams } from 'expo-router'
 import * as React from 'react'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -15,6 +12,7 @@ import {
   View,
 } from 'src/components'
 import { useRuntime } from 'src/contexts/Runtime'
+import { HeaderToolbar } from 'src/components/custom/HeaderToolbar'
 import { useTheme } from 'src/contexts/Theme'
 import { type Modality, Player, Position, Rating } from 'src/datatypes'
 import { useActions, useSelector } from 'src/hooks/useSelector'
@@ -41,20 +39,23 @@ export default function ResultScreen() {
   return (
     <SafeAreaView flex={1} edges={['left', 'right']}>
       <Stack.Title>{t('Result')}</Stack.Title>
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button
-          onPress={() => actions.preferences.isRatingVisible.update(_ => !_)}
-          icon={isRatingVisible ? VisibilityIcon : VisibilityOffIcon}
-        />
-        <Stack.Toolbar.Button
-          onPress={() =>
-            actions
-              .shareResult({ group: { id: groupId } }, t)
-              .pipe(runtime.runPromiseExit)
-          }
-          icon={ShareIcon}
-        />
-      </Stack.Toolbar>
+      <HeaderToolbar
+        buttons={[
+          {
+            icon: isRatingVisible ? 'visibility' : 'visibility-off',
+            label: isRatingVisible ? t('Hide ratings') : t('Show ratings'),
+            onPress: () => actions.preferences.isRatingVisible.update(_ => !_),
+          },
+          {
+            icon: 'share',
+            label: t('Share'),
+            onPress: () =>
+              actions
+                .shareResult({ group: { id: groupId } }, t)
+                .pipe(runtime.runPromiseExit),
+          },
+        ]}
+      />
       <ScrollView
         contentContainerStyle={{
           flexGrow: 1,
@@ -63,27 +64,20 @@ export default function ResultScreen() {
           pb: 8 + insets.bottom,
         }}
       >
-        {pipe(
-          result.poll,
-          Effect.runSync,
-          Exit.fromOption,
-          Exit.flatten,
-          Exit.match({
-            onFailure: () => (
-              <View flex={1} justify="center">
-                <ActivityIndicator color={colors.primary} />
-              </View>
-            ),
-            onSuccess: Array.map((t, i) => (
-              <TeamItem
-                key={i.toString()}
-                index={i}
-                players={t}
-                modality={modality}
-                isRatingVisible={isRatingVisible}
-              />
-            )),
-          }),
+        {result._tag === 'Done' ? (
+          result.teams.map((players, i) => (
+            <TeamItem
+              key={i.toString()}
+              index={i}
+              players={players}
+              modality={modality}
+              isRatingVisible={isRatingVisible}
+            />
+          ))
+        ) : (
+          <View flex={1} justify="center">
+            <ActivityIndicator color={colors.primary} />
+          </View>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -140,7 +134,7 @@ const TeamItem = (props: {
           props.players,
           Array.sortBy(
             Player.PositionOrd({ modality: props.modality }),
-            Order.reverse(Player.RatingOrd),
+            Order.flip(Player.RatingOrd),
             Player.NameOrd,
           ),
           Array.map(p => (

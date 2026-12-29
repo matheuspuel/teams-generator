@@ -1,95 +1,24 @@
-import { Semigroup } from '@effect/typeclass'
+import { describe, expect, test } from 'bun:test'
+import { Arbitrary, Effect, Equivalence, Match, Schema, pipe } from 'effect'
 import {
-  Arbitrary,
-  Array,
-  Effect,
-  Equivalence,
-  FastCheck,
-  Match,
-  identity,
-  pipe,
-} from 'effect'
-import { constant } from 'effect/Function'
+  distributeTeamsUsingCombinations,
+  getAllCombinationsOfSubListsWithEqualLength,
+  getAllCombinationsOfSubListsWithFixedLength,
+} from 'src/mocks/bruteForceTeams'
+import { checkProperty } from 'src/mocks/checkProperty'
 import { playersMock } from 'src/mocks/Player'
-import { getCombinationsIndices } from 'src/utils/Combinations'
-import { Id } from 'src/utils/Entity'
-import { Timestamp } from 'src/utils/datatypes'
 import { getUnorderedEquivalence } from 'src/utils/datatypes/Array'
-import { toEquivalence } from 'src/utils/datatypes/Order'
-import { combineAllNonEmpty } from 'src/utils/datatypes/Semigroup'
-import { describe, expect, test } from 'vitest'
-import { Player } from '.'
+import { Player, type Position } from '.'
 import { soccer } from './Modality'
-import { Abbreviation } from './Position'
-import { distributeTeams, getFitOrdFromCriteria } from './TeamsGenerator'
+import {
+  type Criteria,
+  distributeTeams,
+  generateRandomBalancedTeams,
+  getFitOrdFromCriteria,
+  getResultRatingDeviance,
+} from './TeamsGenerator'
 
 const modality = soccer
-
-const getAllCombinationsOfSubListsWithEqualLength =
-  (numOfLists: number) =>
-  <A>(as: Array<A>): Array<Array<Array<A>>> =>
-    numOfLists <= 1
-      ? [[as]]
-      : pipe(
-          getCombinationsIndices(Math.floor(as.length / numOfLists))(
-            Array.length(as),
-          ),
-          Array.map(is =>
-            pipe(
-              as,
-              Array.partition((_, i) => is.includes(i)),
-              ([cs, bs]) =>
-                pipe(
-                  getAllCombinationsOfSubListsWithEqualLength(numOfLists - 1)(
-                    cs,
-                  ),
-                  Array.map(Array.prepend(bs)),
-                ),
-            ),
-          ),
-          Array.flatten,
-        )
-
-const getAllCombinationsOfSubListsWithFixedLength =
-  (listLength: number) =>
-  <A>(as: Array<A>): Array<Array<Array<A>>> =>
-    as.length <= listLength
-      ? [[as]]
-      : pipe(
-          getCombinationsIndices(listLength)(as.length),
-          Array.flatMap(is =>
-            pipe(
-              as,
-              Array.partition((_, i) => is.includes(i)),
-              ([bs, as]) =>
-                pipe(
-                  getAllCombinationsOfSubListsWithFixedLength(listLength)(bs),
-                  Array.map(Array.prepend(as)),
-                ),
-            ),
-          ),
-        )
-
-const distributeTeamsUsingCombinations: typeof distributeTeams = args =>
-  Effect.sync(() =>
-    pipe(
-      args.criteria.distribution,
-      Match.valueTags({
-        numOfTeams: ({ numOfTeams }) =>
-          getAllCombinationsOfSubListsWithEqualLength(numOfTeams)(args.players),
-        fixedNumberOfPlayers: ({ fixedNumberOfPlayers }) =>
-          getAllCombinationsOfSubListsWithFixedLength(fixedNumberOfPlayers)(
-            args.players,
-          ),
-      }),
-      Array.match({
-        onEmpty: constant([]),
-        onNonEmpty: combineAllNonEmpty(
-          Semigroup.min(getFitOrdFromCriteria(args)),
-        ),
-      }),
-    ),
-  )
 
 describe('test utils', () => {
   test('getAllCombinationsOfSubListsWithFixedLength', () => {
@@ -107,172 +36,106 @@ describe('test utils', () => {
     expect(
       getAllCombinationsOfSubListsWithEqualLength(2)([1, 2, 3, 4]),
     ).toStrictEqual([
-      [identity([1, 2]), identity([3, 4])],
-      [identity([1, 3]), identity([2, 4])],
-      [identity([1, 4]), identity([2, 3])],
-      [identity([2, 3]), identity([1, 4])],
-      [identity([2, 4]), identity([1, 3])],
-      [identity([3, 4]), identity([1, 2])],
+      [
+        [1, 2],
+        [3, 4],
+      ],
+      [
+        [1, 3],
+        [2, 4],
+      ],
+      [
+        [1, 4],
+        [2, 3],
+      ],
+      [
+        [2, 3],
+        [1, 4],
+      ],
+      [
+        [2, 4],
+        [1, 3],
+      ],
+      [
+        [3, 4],
+        [1, 2],
+      ],
     ])
   })
 })
 
 describe('Balance teams', () => {
-  const criteriaArb = FastCheck.record({
-    position: FastCheck.boolean(),
-    rating: FastCheck.boolean(),
-    distribution: FastCheck.oneof(
-      FastCheck.record({
-        _tag: FastCheck.constant('numOfTeams' as const),
-        numOfTeams: FastCheck.integer({ min: 2, max: 9 }),
-      }),
-      FastCheck.record({
-        _tag: FastCheck.constant('fixedNumberOfPlayers' as const),
-        fixedNumberOfPlayers: FastCheck.integer({ min: 1, max: 20 }),
-      }),
-    ),
-  })
-  const balanceTeamsArb = FastCheck.record({
-    criteria: criteriaArb,
-    players: FastCheck.array(Arbitrary.make(Player.Player)),
-  })
-
-  test.skip('should return the optimal solution', async () => {
-    const playersCounterExample1: Array<Player> = [
-      {
-        active: false,
-        id: Id.make(''),
-        name: '',
-        rating: 6.5,
-        positionAbbreviation: Abbreviation.make('m'),
-        createdAt: Timestamp.Timestamp.make(0),
-      },
-      {
-        active: false,
-        id: Id.make(''),
-        name: '',
-        rating: 3.5,
-        positionAbbreviation: Abbreviation.make('m'),
-        createdAt: Timestamp.Timestamp.make(0),
-      },
-      {
-        active: false,
-        id: Id.make(''),
-        name: '',
-        rating: 2.5,
-        positionAbbreviation: Abbreviation.make('le'),
-        createdAt: Timestamp.Timestamp.make(0),
-      },
-      {
-        active: false,
-        id: Id.make(''),
-        name: '',
-        rating: 3,
-        positionAbbreviation: Abbreviation.make('m'),
-        createdAt: Timestamp.Timestamp.make(0),
-      },
-      {
-        active: false,
-        id: Id.make(''),
-        name: '',
-        rating: 5,
-        positionAbbreviation: Abbreviation.make('z'),
-        createdAt: Timestamp.Timestamp.make(0),
-      },
-    ]
-    await FastCheck.assert(
-      FastCheck.asyncProperty(
-        criteriaArb,
-        FastCheck.array(Arbitrary.make(Player.Player), {
-          minLength: 1,
-          maxLength: 8,
-        }),
-        async (criteria, players) =>
-          pipe(getFitOrdFromCriteria({ modality, criteria }), async fitOrd =>
-            toEquivalence(fitOrd)(
-              await distributeTeams({ players, modality, criteria }).pipe(
-                Effect.runPromise,
-              ),
-              distributeTeamsUsingCombinations({
-                players,
-                modality,
-                criteria,
-              }).pipe(Effect.runSync),
-            ),
+  const criteriaArb = Arbitrary.schema(
+    Schema.Struct({
+      position: Schema.Boolean,
+      rating: Schema.Boolean,
+      distribution: Schema.Union([
+        Schema.Struct({
+          _tag: Schema.Literal('numOfTeams'),
+          numOfTeams: Schema.Int.check(
+            Schema.isBetween({ minimum: 2, maximum: 9 }),
           ),
-      ),
-      {
-        examples: [
-          [
-            {
-              position: true,
-              rating: true,
-              distribution: { _tag: 'numOfTeams', numOfTeams: 2 },
-            },
-            playersCounterExample1,
-          ],
-        ],
-      },
+        }),
+        Schema.Struct({
+          _tag: Schema.Literal('fixedNumberOfPlayers'),
+          fixedNumberOfPlayers: Schema.Int.check(
+            Schema.isBetween({ minimum: 1, maximum: 20 }),
+          ),
+        }),
+      ]),
+    }),
+  )
+  const playerArb = Arbitrary.schema(Player.Player)
+  const balanceTeamsArb = Arbitrary.all({
+    criteria: criteriaArb,
+    players: Arbitrary.array(playerArb),
+  })
+  const distribute = (args: { players: Array<Player>; criteria: Criteria }) =>
+    distributeTeams({ ...args, modality })
+
+  // The algorithm is a heuristic, so it does not always find the optimal
+  // solution, but it can never find something better than that
+  test('should not be better than the optimal solution', async () => {
+    await checkProperty(
+      Arbitrary.all({
+        criteria: criteriaArb,
+        players: Arbitrary.array(playerArb, { minLength: 1, maxLength: 6 }),
+      }),
+      ({ criteria, players }) =>
+        Effect.gen(function* () {
+          const args = { players, modality, criteria }
+          const teams = yield* distributeTeams(args)
+          const optimal = yield* distributeTeamsUsingCombinations(args)
+          return getFitOrdFromCriteria(args)(optimal, teams) <= 0
+        }),
     )
   })
 
   test('should return the same players', async () => {
-    await FastCheck.assert(
-      FastCheck.asyncProperty(balanceTeamsArb, async ({ players, criteria }) =>
-        pipe(
-          await distributeTeams({ players, modality, criteria }).pipe(
-            Effect.runPromise,
+    await checkProperty(balanceTeamsArb, args =>
+      distribute(args).pipe(
+        Effect.map(teams =>
+          getUnorderedEquivalence(Equivalence.strictEqual<Player>())(
+            teams.flat(),
+            args.players,
           ),
-          Array.flatten,
-          _ => getUnorderedEquivalence(Equivalence.strict())(_, players),
         ),
       ),
     )
   })
 
   test('should return the correct number of teams', async () => {
-    await FastCheck.assert(
-      FastCheck.asyncProperty(
-        balanceTeamsArb,
-        async ({ criteria, players }) =>
-          (
-            await distributeTeams({ players, modality, criteria }).pipe(
-              Effect.runPromise,
-            )
-          ).length ===
-          pipe(
-            criteria.distribution,
-            Match.valueTags({
-              numOfTeams: ({ numOfTeams }) => numOfTeams,
-              fixedNumberOfPlayers: ({ fixedNumberOfPlayers }) =>
-                Math.ceil(players.length / fixedNumberOfPlayers),
-            }),
-          ),
-      ),
-    )
-  })
-
-  test('should return the correct number of players each team', async () => {
-    await FastCheck.assert(
-      FastCheck.asyncProperty(balanceTeamsArb, async ({ players, criteria }) =>
-        (
-          await distributeTeams({ players, modality, criteria }).pipe(
-            Effect.runPromise,
-          )
-        ).every(
-          (t, i, ts) =>
-            t.length ===
+    await checkProperty(balanceTeamsArb, args =>
+      distribute(args).pipe(
+        Effect.map(
+          teams =>
+            teams.length ===
             pipe(
-              criteria.distribution,
+              args.criteria.distribution,
               Match.valueTags({
-                numOfTeams: ({ numOfTeams }) =>
-                  Math.floor(players.length / numOfTeams) +
-                  (players.length % numOfTeams > i ? 1 : 0),
+                numOfTeams: ({ numOfTeams }) => numOfTeams,
                 fixedNumberOfPlayers: ({ fixedNumberOfPlayers }) =>
-                  i + 1 === ts.length
-                    ? players.length % fixedNumberOfPlayers ||
-                      fixedNumberOfPlayers
-                    : fixedNumberOfPlayers,
+                  Math.ceil(args.players.length / fixedNumberOfPlayers),
               }),
             ),
         ),
@@ -280,46 +143,73 @@ describe('Balance teams', () => {
     )
   })
 
-  test('should not have teams with player count difference higher than one in any position', async () => {
-    await FastCheck.assert(
-      FastCheck.asyncProperty(balanceTeamsArb, async ({ criteria, players }) =>
-        pipe(
-          await distributeTeams({
-            players,
-            modality,
-            criteria: { ...criteria, position: true },
-          }).pipe(Effect.runPromise),
-          teams =>
-            teams.every(a =>
-              teams.every(
-                b =>
-                  pipe(
-                    criteria.distribution,
-                    Match.valueTags({
-                      fixedNumberOfPlayers: ({ fixedNumberOfPlayers }) =>
-                        a.length !== fixedNumberOfPlayers ||
-                        b.length !== fixedNumberOfPlayers,
-                      numOfTeams: () => false,
-                    }),
-                  ) ||
-                  pipe(
-                    modality.positions,
-                    Array.every(
-                      pos =>
-                        Math.abs(
-                          a.filter(
-                            p => p.positionAbbreviation === pos.abbreviation,
-                          ).length -
-                            b.filter(
-                              p => p.positionAbbreviation === pos.abbreviation,
-                            ).length,
-                        ) <= 1,
-                    ),
-                  ),
+  test('should return the correct number of players each team', async () => {
+    await checkProperty(balanceTeamsArb, ({ players, criteria }) =>
+      distribute({ players, criteria }).pipe(
+        Effect.map(teams =>
+          teams.every(
+            (team, i) =>
+              team.length ===
+              pipe(
+                criteria.distribution,
+                Match.valueTags({
+                  numOfTeams: ({ numOfTeams }) =>
+                    Math.floor(players.length / numOfTeams) +
+                    (players.length % numOfTeams > i ? 1 : 0),
+                  fixedNumberOfPlayers: ({ fixedNumberOfPlayers }) =>
+                    i + 1 === teams.length
+                      ? players.length % fixedNumberOfPlayers ||
+                        fixedNumberOfPlayers
+                      : fixedNumberOfPlayers,
+                }),
               ),
-            ),
+          ),
         ),
       ),
+    )
+  })
+
+  test('should not have teams with player count difference higher than one in any position', async () => {
+    const countInPosition = (team: Array<Player>, position: Position) =>
+      team.filter(_ => _.positionAbbreviation === position.abbreviation).length
+    // Uses the abbreviations of the modality, otherwise almost no player would
+    // have a valid position
+    const players = Arbitrary.array(
+      Arbitrary.schema(
+        Schema.Struct({
+          ...Player.Player.fields,
+          positionAbbreviation: Schema.Literals(
+            modality.positions.map(_ => _.abbreviation),
+          ),
+        }),
+      ),
+      { maxLength: 20 },
+    )
+    await checkProperty(
+      Arbitrary.all({ criteria: criteriaArb, players }),
+      ({ criteria, players }) =>
+        distribute({ players, criteria: { ...criteria, position: true } }).pipe(
+          Effect.map(teams => {
+            const { distribution } = criteria
+            const fullTeams =
+              distribution._tag === 'fixedNumberOfPlayers'
+                ? teams.filter(
+                    _ => _.length === distribution.fixedNumberOfPlayers,
+                  )
+                : teams
+            return fullTeams.every(a =>
+              fullTeams.every(b =>
+                modality.positions.every(
+                  position =>
+                    Math.abs(
+                      countInPosition(a, position) -
+                        countInPosition(b, position),
+                    ) <= 1,
+                ),
+              ),
+            )
+          }),
+        ),
     )
   })
 
@@ -349,5 +239,24 @@ describe('Balance teams', () => {
         },
       }).pipe(Effect.runPromise),
     ).toMatchSnapshot()
+  })
+
+  test('should generate balanced teams from players in random order', async () => {
+    const teams = await generateRandomBalancedTeams({
+      players: playersMock,
+      modality,
+      criteria: {
+        position: true,
+        rating: true,
+        distribution: { _tag: 'numOfTeams', numOfTeams: 3 },
+      },
+    }).pipe(Effect.runPromise)
+    expect(
+      getUnorderedEquivalence(Equivalence.strictEqual<Player>())(
+        teams.flat(),
+        playersMock,
+      ),
+    ).toBe(true)
+    expect(getResultRatingDeviance(teams)).toBeLessThan(1)
   })
 })

@@ -1,4 +1,3 @@
-import DeleteIcon from '@expo/material-symbols/delete.xml'
 import { Effect, String } from 'effect'
 import { router, Stack, useLocalSearchParams } from 'expo-router'
 import { useEffect } from 'react'
@@ -18,6 +17,7 @@ import {
 import { RatingSlider } from 'src/components/custom/RatingSlider'
 import { FormLabel } from 'src/components/derivative/FormLabel'
 import { SolidButton } from 'src/components/derivative/SolidButton'
+import { HeaderToolbar } from 'src/components/custom/HeaderToolbar'
 import { useTheme } from 'src/contexts/Theme'
 import { Position, Rating } from 'src/datatypes'
 import { initialModalityPosition } from 'src/datatypes/Modality'
@@ -65,19 +65,22 @@ function PlayerScreen_() {
   return (
     <SafeAreaView flex={1} edges={['bottom', 'left', 'right']}>
       <Stack.Title>{t('Player')}</Stack.Title>
-      <Stack.Toolbar placement="right">
-        <Stack.Toolbar.Button
-          onPress={() => {
-            if (playerId) {
-              appActions.groups
-                .key(groupId)
-                ?.players.removeItem({ id: playerId })
-            }
-            router.back()
-          }}
-          icon={DeleteIcon}
-        />
-      </Stack.Toolbar>
+      <HeaderToolbar
+        buttons={[
+          {
+            icon: 'delete',
+            label: t('Delete player'),
+            onPress: () => {
+              if (playerId) {
+                appActions.groups
+                  .key(groupId)
+                  ?.players.removeItem({ id: playerId })
+              }
+              router.back()
+            },
+          },
+        ]}
+      />
       <KeyboardAwareScrollView
         mode="layout"
         keyboardShouldPersistTaps="always"
@@ -184,6 +187,8 @@ const PositionItem = ({ abbreviation }: { abbreviation: Abbreviation }) => {
   return (
     <Pressable
       key={position.abbreviation}
+      role="radio"
+      isChecked={isActive}
       onPress={() => actions.positionAbbreviation.set(position.abbreviation)}
       py={4}
       px={12}

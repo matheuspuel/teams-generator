@@ -1,55 +1,42 @@
-import { Effect, pipe, Ref } from 'effect'
+import { Effect, Ref } from 'effect'
 import { GroupOrder } from 'src/datatypes'
 import { Repository } from 'src/services/Repositories'
 import { appStateMachineInstance } from 'src/state'
 
 export const saveState = () =>
-  pipe(
-    appStateMachineInstance.ref,
-    Ref.get,
-    Effect.tap(_ => Repository.teams.Groups.set(_.groups)),
-    Effect.tap(_ => Repository.teams.Parameters.set(_.parameters)),
-    Effect.tap(_ => Repository.teams.Preferences.set(_.preferences)),
-    Effect.tap(_ => Repository.teams.GroupOrder.set(_.groupOrder)),
-    Effect.tap(_ => Repository.teams.Modality.set(_.customModalities)),
-    Effect.catchAll(() => Effect.void),
+  Effect.gen(function* () {
+    const state = yield* Ref.get(appStateMachineInstance.ref)
+    const { teams } = yield* Repository
+    yield* teams.Groups.set(state.groups)
+    yield* teams.Parameters.set(state.parameters)
+    yield* teams.Preferences.set(state.preferences)
+    yield* teams.GroupOrder.set(state.groupOrder)
+    yield* teams.Modality.set(state.customModalities)
+  }).pipe(
+    Effect.tapError(e => Effect.logError('Failed to save state', e)),
+    Effect.ignore,
   )
 
-export const hydrate = Effect.all([
-  pipe(
-    Repository.teams.Groups.get(),
-    Effect.tap(data => appStateMachineInstance.actions.groups.set(data)),
-    Effect.ignore,
-  ),
-  pipe(
-    Repository.teams.Parameters.get(),
-    Effect.tap(data =>
-      Ref.update(appStateMachineInstance.ref, _ => ({
-        ..._,
-        parameters: data,
-      })),
+export const hydrate = Effect.gen(function* () {
+  const { teams } = yield* Repository
+  const { actions } = appStateMachineInstance
+  yield* teams.Groups.get().pipe(Effect.map(actions.groups.set), Effect.ignore)
+  yield* teams.Parameters.get().pipe(
+    Effect.flatMap(parameters =>
+      Ref.update(appStateMachineInstance.ref, _ => ({ ..._, parameters })),
     ),
     Effect.ignore,
-  ),
-  pipe(
-    Repository.teams.Preferences.get(),
-    Effect.catchAll(() => Effect.succeed({ isRatingVisible: true })),
-    Effect.tap(data =>
-      appStateMachineInstance.actions.preferences.isRatingVisible.set(
-        data.isRatingVisible,
-      ),
-    ),
-  ),
-  pipe(
-    Repository.teams.GroupOrder.get(),
-    Effect.catchAll(() => Effect.succeed(GroupOrder.initial)),
-    Effect.tap(data => appStateMachineInstance.actions.groupOrder.set(data)),
-  ),
-  pipe(
-    Repository.teams.Modality.get(),
-    Effect.catchAll(() => Effect.succeed([])),
-    Effect.tap(data =>
-      appStateMachineInstance.actions.customModalities.set(data),
-    ),
-  ),
-]).pipe(Effect.asVoid)
+  )
+  yield* teams.Preferences.get().pipe(
+    Effect.orElseSucceed(() => ({ isRatingVisible: true })),
+    Effect.map(_ => actions.preferences.isRatingVisible.set(_.isRatingVisible)),
+  )
+  yield* teams.GroupOrder.get().pipe(
+    Effect.orElseSucceed(() => GroupOrder.initial),
+    Effect.map(actions.groupOrder.set),
+  )
+  yield* teams.Modality.get().pipe(
+    Effect.orElseSucceed(() => []),
+    Effect.map(actions.customModalities.set),
+  )
+})

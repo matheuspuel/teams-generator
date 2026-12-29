@@ -1,26 +1,36 @@
-import { ParseResult, Schema } from 'effect'
+import { Effect, Schema, SchemaIssue, SchemaTransformation } from 'effect'
 import { Parameters } from 'src/datatypes'
 import { createStorage } from 'src/utils/storage'
 import type { ParameterRepository } from '.'
 
-export const ParametersRepositoryLive: ParameterRepository = createStorage<
-  Parameters,
-  Schema.Schema.Encoded<
-    typeof Parameters.Parameters | typeof Parameters.SchemaV1
-  >
->({
+export const ParametersRepositoryLive: ParameterRepository = createStorage({
   key: 'core/parameters',
-  schema: Schema.Union(
+  schema: Schema.Union([
     Parameters.Parameters,
-    Schema.transformOrFail(Parameters.SchemaV1, Parameters.Parameters, {
-      decode: v =>
-        ParseResult.succeed({
-          ...v,
-          teamsCountMethod: { _tag: 'count' as const },
-          playersRequired: 11,
+    Parameters.SchemaV1.pipe(
+      Schema.decodeTo(
+        Schema.toType(Parameters.Parameters),
+        SchemaTransformation.transformEffect<
+          Parameters,
+          Schema.Schema.Type<typeof Parameters.SchemaV1>
+        >({
+          decode: v =>
+            Effect.succeed(
+              Parameters.Parameters.make({
+                ...v,
+                teamsCountMethod: { _tag: 'count' },
+                playersRequired: 11,
+              }),
+            ),
+          encode: v =>
+            Effect.fail(
+              new SchemaIssue.Forbidden(
+                { message: 'V1 parameters can not be written' },
+                v,
+              ),
+            ),
         }),
-      encode: (v, _, ast) =>
-        ParseResult.fail(new ParseResult.Forbidden(ast, v)),
-    }),
-  ),
+      ),
+    ),
+  ]),
 })
